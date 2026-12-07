@@ -75,8 +75,13 @@ public abstract class FileSystemView extends Main {
 
     protected FileSystem selectedFileSystem;
     protected void scan() {
+    	if (selectedFileSystem == null) {
+    		Notification.show("Bitte zuerst ein Dateisystem auswählen", 3000, Notification.Position.TOP_START);
+    		return;
+    	}
     	try {
 			fsService.scan(UI.getCurrent(),this,selectedFileSystem);
+			Notification.show("Scan für " + selectedFileSystem.getAddress() + " gestartet", 3000, Notification.Position.TOP_START);
 		} catch (NoSuchFileException e) {
 	        Notification.show(String.format("directory %s not found", selectedFileSystem.getAddress()), 3000, Notification.Position.TOP_START)
 	        .addThemeVariants(NotificationVariant.LUMO_ERROR);

@@ -168,9 +168,10 @@ public class FileSystemListView extends FileSystemView {
 			event.getItem().ifPresent(fileSystem -> {
 				try {
 					fsService.scan(UI.getCurrent(),this,fileSystem);
+					Notification.show("Scan für " + fileSystem.getAddress() + " gestartet", 3000, Notification.Position.TOP_CENTER);
 				} catch (NoSuchFileException e) {
-					// TODO Auto-generated catch block
-					e.printStackTrace();
+					Notification.show("Verzeichnis nicht gefunden: " + fileSystem.getAddress(), 3000, Notification.Position.TOP_CENTER)
+							.addThemeVariants(NotificationVariant.LUMO_ERROR);
 				}
 			});
 		});
