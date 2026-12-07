@@ -16,7 +16,8 @@ exit /b 1
 
 :start
 echo Starte VFS mit "%VFS_JAVA%"
-"%VFS_JAVA%" -jar "%VFS_JAR%" --spring.profiles.active=desktop %*
+rem vfs.launcher: damit VFS diesen Starter im Explorer eintragen kann
+"%VFS_JAVA%" "-Dvfs.launcher=%~f0" -jar "%VFS_JAR%" --spring.profiles.active=desktop %*
 if not errorlevel 1 exit /b 0
 echo.
 echo VFS wurde mit Fehler beendet. Bei UnsupportedClassVersionError ist das Java zu alt,

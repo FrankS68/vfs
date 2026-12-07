@@ -26,6 +26,7 @@ public class ProcessLogger {
 
     public enum ProcessType {
         SCAN("🔍 Scan"),
+        OPEN("📂 In VFS öffnen"),
         REFRESH("🔄 Aktualisieren"),
         MOVE("📁 Verschieben"),
         HASH("🔑 Hashes berechnen"),

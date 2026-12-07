@@ -7,8 +7,10 @@ import java.util.Set;
 
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid.SelectionMode;
 import com.vaadin.flow.component.grid.contextmenu.GridContextMenu;
 import com.vaadin.flow.component.html.Span;
@@ -17,8 +19,12 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.JustifyContentMode;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.PreserveOnRefresh;
@@ -29,6 +35,7 @@ import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.service.DuplicateService;
 import consulting.segieth.vfs.service.FileSystemService;
+import consulting.segieth.vfs.service.FolderOpenService;
 import consulting.segieth.vfs.service.HashService;
 import consulting.segieth.vfs.service.ImageService;
 import consulting.segieth.vfs.service.MoveService;
@@ -47,7 +54,10 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 @Menu(order = 1, icon = "vaadin:folder-open", title = "FileSystem Tree")
 @PreserveOnRefresh
 @AnonymousAllowed // lesen ohne Anmeldung, ändernde Aktionen nur angemeldet
-public class FileSystemTreeView extends FileSystemView {
+public class FileSystemTreeView extends FileSystemView implements BeforeEnterObserver {
+
+    /** Query-Parameter für „In VFS öffnen“ aus dem Windows-Explorer: {@code /?open=C:\Fotos} */
+    public static final String OPEN_PARAM = "open";
 
     private final TreeService treeService;
     private final DuplicateService duplicateService;
@@ -64,6 +74,9 @@ public class FileSystemTreeView extends FileSystemView {
     private VFSNode selectedNode = null; // beliebiger selektierter Knoten für Scan
 
     private DuplicateDialogs duplicateDialogs;
+    private final FolderOpenService folderOpenService;
+    /** Ordner aus {@code ?open=}, der nach dem Anhängen an die UI geöffnet wird */
+    private String pendingOpen;
 
     private static final VFSNode TAG_ROOT = FileSystemTreeDataProvider.TAG_ROOT;
 
@@ -71,8 +84,10 @@ public class FileSystemTreeView extends FileSystemView {
                                DuplicateService duplicateService, MoveService moveService,
                                TagService tagService, CurrentUser currentUser,
                                ProcessLogger processLogger,
-                               ImageService imageService, HashService hashService) {
+                               ImageService imageService, HashService hashService,
+                               FolderOpenService folderOpenService) {
         super(fsService);
+        this.folderOpenService = folderOpenService;
         this.treeService = treeService;
         this.duplicateService = duplicateService;
         this.moveService = moveService;
@@ -457,8 +472,110 @@ public class FileSystemTreeView extends FileSystemView {
     }
 
     @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        event.getLocation().getQueryParameters().getSingleParameter(OPEN_PARAM)
+                .filter(path -> !path.isBlank())
+                .ifPresent(path -> {
+                    if (isAttached()) {
+                        openFolder(path);
+                    } else {
+                        pendingOpen = path; // onAttach öffnet ihn
+                    }
+                });
+    }
+
+    @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
+        restoreExpansion();
+        if (pendingOpen != null) {
+            String path = pendingOpen;
+            pendingOpen = null;
+            openFolder(path);
+        }
+    }
+
+    /**
+     * „In VFS öffnen“: Ordner im Hintergrund zuordnen (scannt fehlende Ebenen),
+     * dann den Baum bis dorthin aufklappen und den Ordner markieren.
+     */
+    private void openFolder(String path) {
+        UI ui = UI.getCurrent();
+        // ?open= aus der Adresszeile nehmen, sonst öffnet jedes Neuladen den Ordner erneut
+        ui.getPage().getHistory().replaceState(null, "");
+        ProcessLogger.ProcessHandle handle = processLogger.start(ui, ProcessType.OPEN, path);
+        Thread thread = new Thread(() -> {
+            FolderOpenService.Result result;
+            try {
+                result = folderOpenService.locate(path);
+            } catch (RuntimeException e) {
+                handle.error(e.getMessage());
+                return;
+            }
+            try {
+                ui.access(() -> showOpenResult(result, handle));
+            } catch (UIDetachedException e) {
+                // Browser-Tab schon zu
+            }
+        }, "vfs-open-folder");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void showOpenResult(FolderOpenService.Result result, ProcessLogger.ProcessHandle handle) {
+        switch (result) {
+            case FolderOpenService.Found found -> {
+                found.addresses().forEach(TreeStateService::expand);
+                VFSNode target = new VFSNode<>(found.target());
+                fileSystemTree.scrollToItem(target); // klappt dabei die Vorfahren auf
+                fileSystemTree.expand(target);       // Inhalt des Ordners zeigen
+                fileSystemTree.deselectAll();
+                fileSystemTree.select(target);
+                handle.success(found.target().getAddress());
+            }
+            case FolderOpenService.NotInVfs notInVfs -> {
+                handle.success("gehört noch zu keinem Dateisystem");
+                offerNewFileSystem(notInVfs.folder());
+            }
+            case FolderOpenService.NotFound notFound ->
+                handle.error("Ordner nicht gefunden: " + notFound.path());
+        }
+    }
+
+    /** Ordner außerhalb aller Dateisysteme: als neues Dateisystem aufnehmen (nur angemeldet). */
+    private void offerNewFileSystem(java.nio.file.Path folder) {
+        if (!canEdit) {
+            Notification n = Notification.show(folder + " gehört zu keinem Dateisystem in VFS. "
+                    + "Zum Aufnehmen bitte anmelden und den Ordner erneut öffnen.",
+                    8000, Notification.Position.TOP_END);
+            n.addThemeVariants(NotificationVariant.LUMO_CONTRAST);
+            return;
+        }
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Ordner in VFS aufnehmen?");
+        Span text = new Span(folder + " gehört zu keinem Dateisystem in VFS. "
+                + "Als neues Dateisystem aufnehmen?");
+        text.getStyle().set("max-width", "420px").set("display", "block");
+        Button add = new Button("Aufnehmen", e -> {
+            dialog.close();
+            folderOpenService.addFileSystem(folder);
+            fileSystemTree.getDataProvider().refreshAll(); // neue Wurzel anzeigen
+            openFolder(folder.toString());
+        });
+        add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        Button cancel = new Button("Abbrechen", e -> dialog.close());
+        cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        HorizontalLayout buttons = new HorizontalLayout(cancel, add);
+        buttons.setJustifyContentMode(JustifyContentMode.END);
+        buttons.setWidthFull();
+        VerticalLayout layout = new VerticalLayout(text, buttons);
+        layout.setPadding(false);
+        dialog.add(layout);
+        dialog.open();
+    }
+
+    /** Aufklapp-Zustand aus der Session ({@link TreeStateService}) auf den Baum übertragen. */
+    private void restoreExpansion() {
         Set<String> expanded = TreeStateService.getExpandedAddresses();
         if (expanded.isEmpty()) return;
 

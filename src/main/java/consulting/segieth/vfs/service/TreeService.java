@@ -82,6 +82,20 @@ public class TreeService {
                 .collect(Collectors.toList());
     }
 
+    /** Elternknoten im Dateibaum; {@code null} für Dateisysteme (Wurzeln). */
+    public VFSNode getParent(VFSNode child) {
+        FileNode node = child.getFileNode();
+        if (node == null || "system".equals(node.getType())) {
+            return null;
+        }
+        java.nio.file.Path parent = java.nio.file.Paths.get(node.getAddress()).getParent();
+        if (parent == null) {
+            return null;
+        }
+        FileNode parentNode = fileNodeRepository.findBySystemAndAddress(node.getSystem(), parent.toString());
+        return parentNode == null ? null : toNode(parentNode);
+    }
+
     /** Hat ein Knoten (potentiell) Kinder? */
     public boolean hasChildren(VFSNode node) {
         FileNode fn = node.getFileNode();

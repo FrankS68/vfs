@@ -5,10 +5,13 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.Scroller;
@@ -21,6 +24,9 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
 import com.vaadin.flow.theme.lumo.LumoUtility;
+import org.springframework.beans.factory.ObjectProvider;
+
+import consulting.segieth.ExplorerIntegration;
 import de.witchcafe.auth.CurrentUser;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 
@@ -30,11 +36,44 @@ public final class MainLayout extends AppLayout {
 
     private final CurrentUser currentUser;
 
-    MainLayout(CurrentUser currentUser) {
+    MainLayout(CurrentUser currentUser, ObjectProvider<ExplorerIntegration> explorerIntegration) {
         this.currentUser = currentUser;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
+        // nur in VFS.exe / VFS-java.cmd unter Windows (Profil desktop)
+        explorerIntegration.ifAvailable(explorer -> {
+            if (explorer.isAvailable()) {
+                addToDrawer(createExplorerToggle(explorer));
+            }
+        });
         addToNavbar(createNavbar());
+    }
+
+    /** Schalter für „In VFS öffnen“ im Kontextmenü des Windows-Explorers. */
+    private Component createExplorerToggle(ExplorerIntegration explorer) {
+        Checkbox toggle = new Checkbox("„In VFS öffnen“ im Explorer", explorer.isRegistered());
+        toggle.setTooltipText("Rechtsklick auf einen Ordner im Windows-Explorer öffnet ihn in VFS");
+        toggle.addValueChangeListener(e -> {
+            if (!e.isFromClient()) {
+                return;
+            }
+            try {
+                if (e.getValue()) {
+                    explorer.register();
+                    Notification.show("Explorer: Rechtsklick auf einen Ordner → „In VFS öffnen“", 4000,
+                            Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+                } else {
+                    explorer.unregister();
+                    Notification.show("Explorer-Eintrag entfernt", 3000, Notification.Position.BOTTOM_START);
+                }
+            } catch (java.io.IOException ex) {
+                toggle.setValue(e.getOldValue());
+                Notification.show(ex.getMessage(), 6000, Notification.Position.BOTTOM_START)
+                        .addThemeVariants(NotificationVariant.LUMO_ERROR);
+            }
+        });
+        toggle.getStyle().set("padding", "var(--lumo-space-m)").set("margin-top", "auto");
+        return toggle;
     }
 
     private Component createNavbar() {
