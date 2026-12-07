@@ -84,6 +84,10 @@ public class ImageService {
 		return repository.findByQuery(query == null ? "" : query, pageable);
 	}
 
+	public long countImages(String query) {
+		return repository.countByQuery(query == null ? "" : query);
+	}
+
 	public Slice<ImageFile> findByFolder(String folderAddress, Pageable pageable) {
 		return repository.findByFolder(folderAddress, pageable);
 	}
