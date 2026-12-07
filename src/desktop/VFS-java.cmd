@@ -6,21 +6,27 @@ rem Bewusst ohne Klammerbloecke: Pfade wie "C:\Program Files (x86)" brechen sie.
 setlocal
 set "VFS_JAR=%~dp0app\@JAR@"
 set "VFS_JAVA=java"
-if defined JAVA_HOME set "VFS_JAVA=%JAVA_HOME%\bin\java.exe"
+if not defined JAVA_HOME goto check
+set "VFS_JAVA_HOME=%JAVA_HOME%"
+rem JAVA_HOME darf mit \ enden, sonst stuende im Pfad ...\\bin\java.exe
+if "%VFS_JAVA_HOME:~-1%"=="\" set "VFS_JAVA_HOME=%VFS_JAVA_HOME:~0,-1%"
+set "VFS_JAVA=%VFS_JAVA_HOME%\bin\java.exe"
 
-"%VFS_JAVA%" -version >nul 2>&1
+:check
+rem Version anzeigen: VFS braucht Java 21 oder neuer
+echo Starte VFS mit "%VFS_JAVA%"
+"%VFS_JAVA%" -version
 if not errorlevel 1 goto start
+echo.
 echo Kein Java gefunden: JAVA_HOME setzen, Java 21 installieren oder VFS.exe benutzen.
 pause
 exit /b 1
 
 :start
-echo Starte VFS mit "%VFS_JAVA%"
 rem vfs.launcher: damit VFS diesen Starter im Explorer eintragen kann
 "%VFS_JAVA%" "-Dvfs.launcher=%~f0" -jar "%VFS_JAR%" --spring.profiles.active=desktop %*
 if not errorlevel 1 exit /b 0
 echo.
-echo VFS wurde mit Fehler beendet. Bei UnsupportedClassVersionError ist das Java zu alt,
-echo VFS braucht Java 21 oder neuer.
+echo VFS wurde mit Fehler beendet, die Ursache steht oben.
 pause
 exit /b 1
