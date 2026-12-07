@@ -100,7 +100,9 @@
     <profiles>
         <!--
             Windows-Desktop-Paket: ./mvnw package -Pdesktop -DskipTests
-            Ergebnis: target/dist/VFS/VFS.exe (mit eigener Java-Laufzeit).
+            Ergebnis: target/dist/VFS/VFS.exe (mit eigener Java-Laufzeit) und
+            target/dist/VFS-<version>-windows.zip zum Weitergeben. Auf dem Zielrechner
+            braucht es weder Maven noch Java: ZIP entpacken, VFS\VFS.exe starten.
             Maven muss mit einer Java-Laufzeit ab 21 laufen, die bin/jpackage enthält.
         -->
         <profile>
@@ -163,6 +165,9 @@
                                         <attrib readonly="false">
                                             <fileset dir="${desktop.dest}/VFS"/>
                                         </attrib>
+                                        <!-- eine Datei zum Weitergeben: auf dem Zielrechner entpacken, VFS\VFS.exe starten -->
+                                        <zip destfile="${desktop.dest}/VFS-${desktop.app-version}-windows.zip"
+                                             basedir="${desktop.dest}" includes="VFS/**"/>
                                     </target>
                                 </configuration>
                             </execution>

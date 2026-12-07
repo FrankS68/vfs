@@ -105,8 +105,16 @@ verändern sie auch nicht.
 ./mvnw clean package -Pdesktop -DskipTests
 ```
 
-Ergebnis ist der Ordner `target/dist/VFS/` mit `VFS.exe` und eigener Java-Laufzeit.
-Auf dem Zielrechner muss kein Java installiert sein; der ganze Ordner wird kopiert.
+Das muss auf einem Windows-Rechner laufen (jpackage baut nur für das eigene System).
+Ergebnis:
+
+| Datei | Wozu |
+|---|---|
+| `target/dist/VFS-1.0.0-windows.zip` | zum Weitergeben: auf dem Zielrechner entpacken, `VFS\VFS.exe` starten |
+| `target/dist/VFS/VFS.exe` | derselbe Inhalt ungepackt, zum Ausprobieren auf dem Build-Rechner |
+
+Das Paket bringt seine eigene Java-Laufzeit mit. Auf dem Zielrechner braucht es weder
+Maven noch Java, nur die Secrets-Datei (siehe unten).
 
 Als Laufzeit wird die Java-Installation, mit der Maven läuft, komplett ins Paket kopiert
 (auch eine JRE ohne `jmods` wie Eclipses JustJ). Eine andere Laufzeit ab Java 21 wählt
