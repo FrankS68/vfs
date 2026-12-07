@@ -130,12 +130,35 @@ Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSys
 
 ## Docker
 
+**Bauen:** `witch-auth` kommt aus GitHub Packages, deshalb braucht der Build einen GitHub-Token
+mit `read:packages`. Er wird als Build-Secret übergeben und landet nicht im Image:
+
 ```bash
-docker build -t vfs:latest .
+GITHUB_TOKEN=ghp_... docker build --secret id=github_token,env=GITHUB_TOKEN -t vfs .
 ```
 
-Hinweis: Der Build im Container braucht ebenfalls Zugriff auf witch-auth in GitHub Packages;
-das `Dockerfile` reicht dafür noch keine Zugangsdaten durch.
+Unter Windows (PowerShell) erst `$env:GITHUB_TOKEN="ghp_..."` setzen, dann
+`docker build --secret id=github_token,env=GITHUB_TOKEN -t vfs .`
+
+**Starten:** Der Container nutzt das Spring-Profil `docker`:
+
+| Was | Im Container |
+|---|---|
+| Datenbank | Volume `/data` (sonst ist sie mit dem Container weg) |
+| OAuth-Secrets | `/config/application.properties` (Vorlage: `config/application.properties.example`) oder Umgebungsvariablen |
+| Ordner, die VFS verwalten soll | beliebig einbinden, z. B. `/fotos` |
+
+```bash
+docker run -d --name vfs -p 8080:8080 -v vfs-data:/data -v ./config:/config:ro -v /pfad/zu/fotos:/fotos vfs
+```
+
+Statt der Datei gehen auch Umgebungsvariablen, z. B.
+`-e SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID=...` und `..._CLIENT_SECRET=...`.
+
+Ohne OAuth-Secrets startet VFS nur zum Lesen: Taggen, Verschieben, Triage, Duplikate und das
+Anlegen von Dateisystemen brauchen den Login. Dateisysteme legt man mit dem Pfad **im Container**
+an (im Beispiel `/fotos`). Läuft VFS hinter einem Reverse-Proxy, muss die Callback-URL beim
+OAuth-Provider auf dessen Adresse zeigen (`https://<host>/login/oauth2/code/<id>`).
 
 ## Lizenz
 

@@ -1,30 +1,39 @@
-FROM ghcr.io/jqlang/jq:latest AS jq-stage
+# Bauen (witch-auth kommt aus GitHub Packages, dafür ein Token mit read:packages):
+#
+#   GITHUB_TOKEN=ghp_... docker build --secret id=github_token,env=GITHUB_TOKEN -t vfs .
+#
+# Der Token ist nur während "mvnw package" als Datei unter /run/secrets sichtbar
+# und landet weder in einem Image-Layer noch in der Build-Historie.
 
 FROM eclipse-temurin:21-jdk AS build
-COPY --from=jq-stage /jq /usr/bin/jq
-# Test that jq works after copying
-RUN jq --version
+WORKDIR /app
+COPY . .
 
-ENV HOME=/app
-RUN mkdir -p $HOME
-WORKDIR $HOME
-COPY . $HOME
+# settings.xml enthält nur Platzhalter; Maven liest die Werte aus der Umgebung
+ARG GITHUB_USER=FrankS68
+RUN mkdir -p /root/.m2 && cat > /root/.m2/settings.xml <<'EOF'
+<settings>
+  <servers>
+    <server>
+      <id>github</id>
+      <username>${env.GITHUB_USER}</username>
+      <password>${env.GITHUB_TOKEN}</password>
+    </server>
+  </servers>
+</settings>
+EOF
 
-# If you have a Vaadin Pro key, pass it as a secret with id "proKey":
-#
-#   $ docker build --secret id=proKey,src=$HOME/.vaadin/proKey .
-#
-# If you have a Vaadin Offline key, pass it as a secret with id "offlineKey":
-#
-#   $ docker build --secret id=offlineKey,src=$HOME/.vaadin/offlineKey .
+RUN --mount=type=cache,target=/root/.m2/repository \
+    --mount=type=secret,id=github_token,required=true \
+    GITHUB_USER="$GITHUB_USER" GITHUB_TOKEN="$(cat /run/secrets/github_token)" \
+    sh ./mvnw -B clean package -DskipTests
 
-RUN --mount=type=cache,target=/root/.m2 \
-    --mount=type=secret,id=proKey \
-    --mount=type=secret,id=offlineKey \
-    sh -c 'PRO_KEY=$(jq -r ".proKey // empty" /run/secrets/proKey 2>/dev/null || echo "") && \
-    OFFLINE_KEY=$(cat /run/secrets/offlineKey 2>/dev/null || echo "") && \
-    ./mvnw clean package -DskipTests -Dvaadin.proKey=${PRO_KEY} -Dvaadin.offlineKey=${OFFLINE_KEY}'
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /app/target/vfs-*.jar app.jar
 
-FROM eclipse-temurin:21-jre-alpine
-COPY --from=build /app/target/*.jar app.jar
-ENTRYPOINT ["java", "-jar", "/app.jar", "--spring.profiles.active=prod"]
+# /data:   H2-Datenbank (als Volume einbinden, sonst ist sie mit dem Container weg)
+# /config: optional application.properties mit den OAuth-Secrets
+VOLUME /data
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/app.jar", "--spring.profiles.active=docker"]
