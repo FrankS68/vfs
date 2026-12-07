@@ -42,13 +42,15 @@ public interface FileNodeRepository extends JpaRepository<FileNode, Long> {
     /**
      * Direkte Kinder eines Verzeichnisses: gleicher system-Wert, address beginnt
      * mit parentAddress + Separator, aber enthält danach keinen weiteren Separator.
-     * Funktioniert für Windows-Pfade (Backslash) und Unix-Pfade (Slash).
+     * Funktioniert für Windows-Pfade (Backslash) und Unix-Pfade (Slash): nach dem
+     * Präfix darf weder das eine noch das andere vorkommen (AND; mit OR war die
+     * Bedingung immer wahr und alle gescannten Nachfahren galten als direkte Kinder).
      */
     @Query("SELECT f FROM FileNode f WHERE f.system = :system " +
            "AND f.address LIKE CONCAT(:parentAddress, '%') " +
            "AND f.address <> :parentAddress " +
            "AND (LOCATE('\\', f.address, LENGTH(:parentAddress) + 2) = 0 " +
-           "     OR LOCATE('/', f.address, LENGTH(:parentAddress) + 2) = 0)")
+           "     AND LOCATE('/', f.address, LENGTH(:parentAddress) + 2) = 0)")
     List<FileNode> findDirectChildren(@Param("system") String system,
                                       @Param("parentAddress") String parentAddress);
 
@@ -56,7 +58,7 @@ public interface FileNodeRepository extends JpaRepository<FileNode, Long> {
            "AND f.address LIKE CONCAT(:parentAddress, '%') " +
            "AND f.address <> :parentAddress " +
            "AND (LOCATE('\\', f.address, LENGTH(:parentAddress) + 2) = 0 " +
-           "     OR LOCATE('/', f.address, LENGTH(:parentAddress) + 2) = 0)")
+           "     AND LOCATE('/', f.address, LENGTH(:parentAddress) + 2) = 0)")
     int countDirectChildren(@Param("system") String system,
                             @Param("parentAddress") String parentAddress);
 
@@ -73,7 +75,7 @@ public interface FileNodeRepository extends JpaRepository<FileNode, Long> {
            "AND f.address <> :parentAddress " +
            "AND f.type <> 'directory' AND f.type <> 'system' " +
            "AND (LOCATE('\\', f.address, LENGTH(:parentAddress) + 2) = 0 " +
-           "     OR LOCATE('/', f.address, LENGTH(:parentAddress) + 2) = 0)")
+           "     AND LOCATE('/', f.address, LENGTH(:parentAddress) + 2) = 0)")
     long countDirectFiles(@Param("system") String system,
                           @Param("parentAddress") String parentAddress);
 

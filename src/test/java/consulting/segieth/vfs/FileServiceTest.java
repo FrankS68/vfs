@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import consulting.segieth.vfs.domain.FileNode;
+import consulting.segieth.vfs.domain.FileNodeRepository;
 import consulting.segieth.vfs.domain.FileSystem;
 import consulting.segieth.vfs.service.FileSystemService;
 import consulting.segieth.vfs.service.FileSystemService.ScanResult;
@@ -37,6 +39,9 @@ class FileServiceTest {
 
     @Autowired
     FileSystemService service;
+
+    @Autowired
+    FileNodeRepository repository;
 
     @TempDir
     Path root;
@@ -101,6 +106,40 @@ class FileServiceTest {
         FileSystem fehlt = service.create("Fehlt", "Fehlt", "system",
                 root.resolve("gibt-es-nicht").toString(), "", LocalDate.now());
         assertThrows(NoSuchFileException.class, () -> service.scan(null, null, fehlt));
+    }
+
+    @Test
+    void direkteKinderOhneEnkel() throws IOException {
+        FileSystem system = service.getFileSystemByAddress(address);
+        service.scanSync(system);
+        service.scanSync(gefunden(root.resolve("Urlaub")));
+        service.scanSync(gefunden(root.resolve("Dokumente")));
+        String prefix = address + java.io.File.separator;
+
+        // Urlaub/strand.txt und Dokumente/Steuer sind Enkel, keine Kinder
+        assertEquals(List.of("Dokumente", "Familie", "Urlaub", "liesmich.txt", "notizen.txt"),
+                namen(repository.findDirectChildren(SYSTEM, prefix)));
+        assertEquals(5, repository.countDirectChildren(SYSTEM, prefix));
+        assertEquals(2, repository.countDirectFiles(SYSTEM, prefix));
+        assertEquals(List.of("strand.txt"),
+                namen(repository.findDirectChildren(SYSTEM, prefix + "Urlaub" + java.io.File.separator)));
+    }
+
+    @Test
+    void direkteKinderMitWindowsPfaden() {
+        service.create("P", "Win", "system", "P:\\", "", LocalDate.now());
+        service.create("Fotos", "Win", "directory", "P:\\Fotos", "", LocalDate.now());
+        service.create("a.txt", "Win", "file", "P:\\a.txt", "", LocalDate.now());
+        service.create("2024", "Win", "directory", "P:\\Fotos\\2024", "", LocalDate.now());
+        service.create("b.txt", "Win", "file", "P:\\Fotos\\2024\\b.txt", "", LocalDate.now());
+
+        assertEquals(List.of("Fotos", "a.txt"), namen(repository.findDirectChildren("Win", "P:\\")));
+        assertEquals(1, repository.countDirectFiles("Win", "P:\\"));
+        assertEquals(List.of("2024"), namen(repository.findDirectChildren("Win", "P:\\Fotos\\")));
+    }
+
+    private static List<String> namen(List<FileNode> nodes) {
+        return nodes.stream().map(FileNode::getName).sorted().toList();
     }
 
     private FileNode gefunden(Path path) {
