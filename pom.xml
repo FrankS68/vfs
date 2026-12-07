@@ -161,8 +161,11 @@
                                             <arg value="${desktop.dest}"/>
                                             <!-- Konsolenfenster mit Log; Schließen beendet VFS -->
                                             <arg value="--win-console"/>
-                                            <arg value="--arguments"/>
-                                            <arg value="--spring.profiles.active=desktop"/>
+                                            <!-- Profil als Java-Option, nicht als Argument: Argumente beim
+                                                 Aufruf (VFS.exe "C:\Ordner" aus dem Explorer) ersetzen die
+                                                 eingebauten Argumente, Java-Optionen bleiben -->
+                                            <arg value="--java-options"/>
+                                            <arg value="-Dspring.profiles.active=desktop"/>
                                         </exec>
                                         <!-- jpackage legt VFS.exe schreibgeschützt an; sonst scheitert das nächste clean -->
                                         <attrib readonly="false">

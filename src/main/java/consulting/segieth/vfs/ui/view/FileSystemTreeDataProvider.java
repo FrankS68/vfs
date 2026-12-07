@@ -50,6 +50,24 @@ class FileSystemTreeDataProvider extends AbstractBackEndHierarchicalDataProvider
                     .skip(query.getOffset()).limit(query.getLimit()).count();
         }
 
+        /** Elternknoten, z.B. für {@code scrollToItem} beim Öffnen eines Ordners aus dem Explorer. */
+        @Override
+        public VFSNode getParent(VFSNode node) {
+            if (node == TAG_ROOT) return null;
+            if (node instanceof TagNode tn) {
+                return tn.getTag().getParent() != null ? new TagNode(tn.getTag().getParent()) : TAG_ROOT;
+            }
+            return treeService.getParent(node);
+        }
+
+        /** Position unter den Geschwistern, für {@code scrollToItem}; -1 wenn nicht (mehr) vorhanden. */
+        @Override
+        public int getItemIndex(VFSNode item, HierarchicalQuery<VFSNode, Void> query) {
+            List<VFSNode> siblings = fetchChildrenFromBackEnd(
+                    new HierarchicalQuery<>(null, query.getParentOptional().orElse(null))).toList();
+            return siblings.indexOf(item);
+        }
+
         @Override
         public boolean hasChildren(VFSNode node) {
             if (node == TAG_ROOT) return true;

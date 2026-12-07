@@ -3,8 +3,11 @@ package consulting.segieth;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +25,10 @@ import org.springframework.stereotype.Component;
  * {@code vaadin.launch-browser} wirkt nur im Entwicklungsmodus, nicht im
  * gepackten JAR.</li>
  * </ul>
+ * Ein Ordner als Argument ({@code VFS.exe "C:\Fotos"}, so ruft es „In VFS öffnen“
+ * im Explorer auf, siehe {@link ExplorerIntegration}) öffnet den Browser direkt
+ * auf diesem Ordner ({@code /?open=...}), in beiden Fällen.
+ * <p>
  * Außerhalb des Profils {@code desktop} tut diese Klasse nichts.
  */
 @Component
@@ -50,14 +57,50 @@ public class DesktopLauncher {
             return false;
         }
         log.info("VFS läuft bereits auf {} - öffne nur den Browser.", URL);
-        openBrowser(URL);
+        openBrowser(urlFor(args));
         return true;
     }
 
     @EventListener(ApplicationReadyEvent.class)
-    public void onReady() {
+    public void onReady(ApplicationReadyEvent event) {
         log.info("VFS bereit: {} (Schließen dieses Fensters beendet VFS)", URL);
-        openBrowser(URL);
+        openBrowser(urlFor(event.getArgs()));
+    }
+
+    /** Start-URL: mit Ordner-Argument direkt auf den Ordner, sonst die Startseite. */
+    static String urlFor(String[] args) {
+        return folderArgument(args)
+                .map(folder -> URL + "?open=" + URLEncoder.encode(folder, StandardCharsets.UTF_8).replace("+", "%20"))
+                .orElse(URL);
+    }
+
+    /**
+     * Erstes Argument, das keine Option ist, als Ordnerpfad. Windows reicht ein
+     * Laufwerk als {@code "C:\"} weiter; der Backslash vor dem schließenden
+     * Anführungszeichen maskiert es, an Java kommt {@code C:"} an. Das wird
+     * hier wieder zu {@code C:\}.
+     */
+    static Optional<String> folderArgument(String[] args) {
+        if (args == null) {
+            return Optional.empty();
+        }
+        return Arrays.stream(args)
+                .filter(a -> a != null && !a.isBlank() && !a.startsWith("-"))
+                .findFirst()
+                .map(a -> {
+                    String folder = a.trim();
+                    while (folder.endsWith("\"")) {
+                        folder = folder.substring(0, folder.length() - 1);
+                    }
+                    if (folder.startsWith("\"")) {
+                        folder = folder.substring(1);
+                    }
+                    if (folder.matches("[A-Za-z]:")) {
+                        folder += "\\";
+                    }
+                    return folder;
+                })
+                .filter(folder -> !folder.isEmpty());
     }
 
     /** Ist das Profil desktop über Programmargumente, System-Property oder Umgebung aktiv? */

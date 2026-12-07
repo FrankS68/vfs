@@ -133,6 +133,24 @@ Beim Start öffnet VFS ein Konsolenfenster mit dem Log und danach den Browser au
 Start öffnet nur den Browser zur laufenden Instanz. VFS ist im Desktop-Betrieb nur
 auf dem eigenen Rechner erreichbar (`127.0.0.1`).
 
+### „In VFS öffnen“ im Explorer
+
+Unten im Seitenmenü schaltet „„In VFS öffnen“ im Explorer“ einen Eintrag im
+Kontextmenü des Windows-Explorers ein und aus: Rechtsklick auf einen Ordner, ein
+Laufwerk oder in einen geöffneten Ordner. Der Eintrag startet VFS mit dem Ordner
+(läuft VFS schon, nur den Browser) und zeigt ihn im FileSystem Tree aufgeklappt und
+markiert; fehlende Ebenen werden dabei gescannt. Liegt der Ordner in keinem
+Dateisystem, bietet VFS an, ihn als neues aufzunehmen (nur angemeldet).
+
+Der Schalter erscheint nur unter Windows und wenn VFS über `VFS.exe` oder
+`VFS-java.cmd` läuft; eingetragen wird der Starter, über den VFS gerade läuft. Der
+Eintrag liegt unter `HKEY_CURRENT_USER\Software\Classes` (nur für den eigenen
+Benutzer, keine Administratorrechte). Wer den VFS-Ordner verschiebt, schaltet den
+Eintrag danach einmal aus und wieder ein.
+
+Ohne Explorer geht dasselbe über die Adresse `http://localhost:8080/?open=C:\Fotos`
+oder `VFS.exe "C:\Fotos"`.
+
 Die EXE nutzt das Spring-Profil `desktop` mit festen Pfaden unter `%USERPROFILE%\.vfs`:
 
 | Was | Pfad |
