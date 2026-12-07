@@ -99,16 +99,25 @@ public final class MainLayout extends AppLayout {
     }
 
     private Component createHeader() {
-        // TODO Replace with real application logo and name
-        var appLogo = VaadinIcon.CUBES.create();
-        appLogo.setSize("48px");
-        appLogo.setColor("green");
+        // dasselbe Symbol wie auf der Login-Seite (witch-auth.app-icon); als Escape,
+        // damit es unabhängig von der Datei-Kodierung der IDE ankommt
+        var appLogo = new Span("🗂");
+        appLogo.getStyle().set("font-size", "48px").set("line-height", "1");
 
-        var appName = new Span("My Application");
-        appName.getStyle().setFontWeight(Style.FontWeight.BOLD);
+        var appName = new Span("VFS");
+        appName.getStyle().setFontWeight(Style.FontWeight.BOLD).set("font-size", "1.4em");
 
-        var header = new VerticalLayout(appLogo, appName);
+        var subtitle = new Span("Virtual File System");
+        subtitle.getStyle()
+                .set("font-size", "0.8em")
+                .set("color", "var(--lumo-secondary-text-color)");
+
+        var header = new VerticalLayout(appLogo, appName, subtitle);
         header.setAlignItems(FlexComponent.Alignment.CENTER);
+        header.setSpacing(false);
+        // Klick auf Logo/Name führt zur Startseite (FileSystem Tree)
+        header.getStyle().set("cursor", "pointer");
+        header.addClickListener(e -> UI.getCurrent().navigate(""));
         return header;
     }
 
