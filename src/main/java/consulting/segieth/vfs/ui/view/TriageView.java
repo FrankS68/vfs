@@ -1,6 +1,5 @@
 package consulting.segieth.vfs.ui.view;
 
-import java.io.ByteArrayInputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -28,7 +27,6 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.StreamResource;
 
 import consulting.segieth.vfs.domain.FileVote.Vote;
 import consulting.segieth.vfs.domain.FileVote;
@@ -253,9 +251,7 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
 
         // Bild
         if (current.hasThumbnail()) {
-            StreamResource res = new StreamResource(current.getName(),
-                    () -> new ByteArrayInputStream(current.getThumbnail()));
-            mainImage.setSrc(res);
+            mainImage.setSrc(ImageSources.thumbnail(current));
         } else {
             mainImage.setSrc("icons/icon.png");
         }
@@ -267,12 +263,7 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
                 try {
                     java.io.File file = current.getPath().toFile();
                     if (file.exists()) {
-                        StreamResource orig = new StreamResource(current.getName(),
-                                () -> {
-                                    try { return new java.io.FileInputStream(file); }
-                                    catch (Exception ex) { return new ByteArrayInputStream(new byte[0]); }
-                                });
-                        ui.access(() -> mainImage.setSrc(orig));
+                        ui.access(() -> mainImage.setSrc(ImageSources.original(file)));
                     }
                 } catch (Exception ignored) {}
             });
@@ -373,9 +364,7 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
             HorizontalLayout previews = new HorizontalLayout();
             entry.getValue().stream().limit(3).forEach(img -> {
                 if (img.hasThumbnail()) {
-                    StreamResource res = new StreamResource(img.getName(),
-                            () -> new ByteArrayInputStream(img.getThumbnail()));
-                    Image thumb = new Image(res, img.getName());
+                    Image thumb = new Image(ImageSources.thumbnail(img), img.getName());
                     thumb.setWidth("80px");
                     thumb.setHeight("60px");
                     thumb.getStyle().set("object-fit", "cover").set("border-radius", "4px");
