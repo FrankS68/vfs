@@ -128,6 +128,18 @@ Als Laufzeit wird die Java-Installation, mit der Maven läuft, komplett ins Pake
 (auch eine JRE ohne `jmods` wie Eclipses JustJ). Eine andere Laufzeit ab Java 21 wählt
 man mit `-Ddesktop.runtime-image=C:\pfad\zur\jre`.
 
+Zum Packen braucht der Build-Rechner `jpackage` aus einem JDK ab 21. Gesucht wird in
+der Java-Installation, mit der Maven läuft, danach in `JAVA_HOME`. Läuft Maven mit einer
+JRE ohne `jpackage`, etwa mit JustJ aus Eclipse, reicht ein installiertes JDK, auf das
+`JAVA_HOME` zeigt:
+
+```bash
+winget install EclipseAdoptium.Temurin.21.JDK
+```
+
+Alternativ gibt man den Pfad direkt an:
+`-Ddesktop.jpackage="C:\Program Files\Eclipse Adoptium\jdk-21…\bin\jpackage.exe"`.
+
 Beim Start öffnet VFS ein Konsolenfenster mit dem Log und danach den Browser auf
 `http://localhost:8080/`. Wer das Konsolenfenster schließt, beendet VFS. Ein zweiter
 Start öffnet nur den Browser zur laufenden Instanz. VFS ist im Desktop-Betrieb nur
