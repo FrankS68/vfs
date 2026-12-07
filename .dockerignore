@@ -1,0 +1,13 @@
+# Nicht in den Docker-Build-Kontext: Build-Ergebnisse, lokale Daten und Secrets
+.git
+target/
+node_modules/
+src/main/frontend/generated/
+data/
+config/application.properties
+.idea/
+.vscode/
+.settings
+.project
+.classpath
+*.iml
