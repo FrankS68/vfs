@@ -972,7 +972,7 @@ public class FileSystemTreeView extends FileSystemView {
                 advancedContent.getStyle().set("gap", "4px");
 
                 Details advanced = new Details("Erweitert: nur löschen, ohne zu verschieben", advancedContent);
-                advanced.addThemeVariants(com.vaadin.flow.component.details.DetailsVariant.SMALL);
+                advanced.addThemeVariants(com.vaadin.flow.component.details.DetailsVariant.LUMO_SMALL);
                 advanced.getStyle().set("margin-top", "6px");
                 if (canEdit) card.add(advanced);
 

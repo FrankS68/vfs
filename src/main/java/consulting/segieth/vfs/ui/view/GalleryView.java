@@ -1,6 +1,5 @@
 package consulting.segieth.vfs.ui.view;
 
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,7 +34,6 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.StreamResource;
 
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.domain.TagRepository;
@@ -342,9 +340,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         // Bild
         Image img;
         if (image.hasThumbnail()) {
-            StreamResource resource = new StreamResource(image.getName(),
-                    () -> new java.io.ByteArrayInputStream(image.getThumbnail()));
-            img = new Image(resource, image.getName());
+            img = new Image(ImageSources.thumbnail(image), image.getName());
         } else {
             img = new Image("icons/icon.png", image.getName());
         }
@@ -501,9 +497,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
 
             // Thumbnail sofort
             if (current.hasThumbnail()) {
-                StreamResource res = new StreamResource(current.getName(),
-                        () -> new ByteArrayInputStream(current.getThumbnail()));
-                fullImg.setSrc(res);
+                fullImg.setSrc(ImageSources.thumbnail(current));
             } else {
                 fullImg.setSrc("icons/icon.png");
             }
@@ -514,10 +508,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 try {
                     java.io.File file = current.getPath().toFile();
                     if (file.exists() && file.canRead()) {
-                        StreamResource orig = new StreamResource(current.getName(),
-                                () -> { try { return new java.io.FileInputStream(file); }
-                                        catch (Exception ex) { return new ByteArrayInputStream(new byte[0]); } });
-                        ui.access(() -> fullImg.setSrc(orig));
+                        ui.access(() -> fullImg.setSrc(ImageSources.original(file)));
                     }
                 } catch (Exception ignored) {}
             });
