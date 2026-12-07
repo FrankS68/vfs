@@ -139,4 +139,4 @@ das `Dockerfile` reicht dafür noch keine Zugangsdaten durch.
 
 ## Lizenz
 
-Siehe [LICENSE.md](LICENSE.md).
+[Apache License 2.0](LICENSE) – Copyright 2026 Frank Segieth.
