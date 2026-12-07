@@ -2,76 +2,75 @@ package consulting.segieth.vfs.service;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.Notification.Position;
-import com.vaadin.flow.data.provider.hierarchy.TreeData;
-import com.vaadin.flow.data.provider.hierarchy.TreeDataProvider;
+import com.vaadin.flow.component.notification.NotificationVariant;
 
 import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.domain.FileNodeRepository;
 import consulting.segieth.vfs.domain.FileSystem;
 import consulting.segieth.vfs.domain.FileSystemRepository;
-import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.ui.view.FileSystemView;
+
 
 @Service
 public class FileSystemService {
 
+    private static final Logger log = LoggerFactory.getLogger(FileSystemService.class);
+
+    /** Ergebnis eines Scans: wie viele Verzeichnisse und Dateien neu in die DB kamen. */
+    public record ScanResult(int newDirectories, int newFiles) {}
+
     private final FileSystemRepository fileSystemRepository;
     private final FileNodeRepository fileNodeRepository;
     private final ImageService imageService;
+    private final TaskExecutor taskExecutor;
 
     protected FileSystemService(
     		FileSystemRepository fileSystemRepository,
     		FileNodeRepository fileNodeRepository,
-    		ImageService imageService) {
+    		ImageService imageService,
+    		@Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor) {
         this.fileSystemRepository = fileSystemRepository;
         this.fileNodeRepository = fileNodeRepository;
         this.imageService = imageService;
+        this.taskExecutor = taskExecutor;
         // Keine fest verdrahteten Dateisysteme mehr: bei leerer DB (z.B. erster Start
         // der VFS.exe) gab es sonst eine NPE, weil P:\ bzw. der Pfad nicht existiert.
         // Dateisysteme werden in der Oberflaeche angelegt.
     }
 
-	public void scanAllFileSystems(UI current, FileSystemView view) {
-		List<FileSystem> fileSystems = fileSystemRepository.findAllByType("system");
-		if (data.getRootItems().size() == 0)
-		fileSystems.forEach(fileSystem -> 
-		{
-			try {
-				scan(current,view,getOrCreateNode(fileSystem));
-			} catch (NoSuchFileException e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-			}
-		}
-		);
-	}
-
-    @Transactional
+    // Keine eigene Transaktion: das neue Dateisystem muss committet sein,
+    // bevor der Scan im Hintergrund startet.
     public void createSystem(FileSystemView view,String name, String address, String description, @Nullable LocalDate synchDate) {
     	Path path = Paths.get(address);
     	FileSystem fs = null;
@@ -83,12 +82,12 @@ public class FileSystemService {
     		return;
     	}
     	try {
-    		
-			scan(UI.getCurrent(),view, getOrCreateNode(fs));
+			scan(UI.getCurrent(), view, fs);
 		} catch (NoSuchFileException e) {
 			Notification.show(e.getMessage(), 3000, Position.TOP_END);
 		}
     }
+
 
     public FileNode getDirectory(String name, String system, String address, String description, @Nullable LocalDate synchDate) {
     	return fileNodeRepository.findBySystemAndAddress(system, address);
@@ -162,122 +161,62 @@ public class FileSystemService {
         return fileSystemRepository.findById(id).get();
     }
     
-    @Async
-    public void scan(UI ui,FileSystemView view,VFSNode parentNode) throws NoSuchFileException {
-    	FileSystem fs = (FileSystem) parentNode.getFileNode();
-    	try(Stream<Path> files = Files.list(Paths.get(fs.getAddress()))) {
-    		scanForDirectories(fs, parentNode, files);
-            String message = "Scan für "+fs.getAddress()+" erfolgreich abgeschlossen!";
-    		if (ui != null) {
-				ui.access(() -> {
-					Notification.show(
-	                		message,
-	                		3000, Notification.Position.MIDDLE);
-	            });
-    		}else {
-    			System.out.println(message);
+    /**
+     * Scannt die oberste Ebene eines Dateisystems im Hintergrund: neue Verzeichnisse
+     * und Dateien kommen in die DB (Bilder mit Thumbnail), vorhandene bleiben.
+     * Tiefere Ebenen lädt der Tree beim Aufklappen ({@link #scanSync}).
+     * <p>
+     * Kehrt sofort zurück. Am Ende erscheint eine Notification im Browser und
+     * {@code view.refreshAll()} wird aufgerufen; ohne UI wird nur geloggt.
+     *
+     * @throws NoSuchFileException sofort, wenn das Verzeichnis nicht existiert
+     */
+    public CompletableFuture<ScanResult> scan(@Nullable UI ui, @Nullable FileSystemView view, FileSystem fileSystem)
+    		throws NoSuchFileException {
+    	String address = fileSystem.getAddress();
+    	if (!Files.isDirectory(Paths.get(address))) {
+    		throw new NoSuchFileException(address);
+    	}
+    	CompletableFuture<ScanResult> future = new CompletableFuture<>();
+    	taskExecutor.execute(() -> {
+    		try {
+    			ScanResult result = scanOneLevel(fileSystem);
+    			log.info("Scan für {} fertig: {} Verzeichnisse, {} Dateien neu",
+    					address, result.newDirectories(), result.newFiles());
+    			notifyUi(ui, view, String.format("Scan für %s abgeschlossen: %d Verzeichnisse und %d Dateien neu",
+    					address, result.newDirectories(), result.newFiles()), true);
+    			future.complete(result);
+    		} catch (Exception e) {
+    			log.warn("Scan für {} fehlgeschlagen", address, e);
+    			notifyUi(ui, view, "Scan für " + address + " fehlgeschlagen: " + e.getMessage(), false);
+    			future.completeExceptionally(e);
     		}
-    	}
-    	catch(NoSuchFileException ex) {
-    		throw ex;
-    	}
-    	catch(IOException|UncheckedIOException ex) {
-    		ex.printStackTrace();
-    	}
-    	try(Stream<Path> files = Files.list(Paths.get(fs.getAddress()))) {
-    		scanForFiles(fs, parentNode, files);
-    	}
-    	catch(NoSuchFileException ex) {
-    		throw ex;
-    	}
-    	catch(IOException|UncheckedIOException ex) {
-    		ex.printStackTrace();
-    	}
-		ui.access(() -> {
-			view.refreshAll();
-        });
+    	});
+    	return future;
     }
 
-	private void scanForDirectories(FileSystem fs, VFSNode parentNode, Stream<Path> files) {
-		Stream<Path> directories = files.filter(Files::isDirectory);
-		directories.forEach(directory -> {
-			FileNode fileSystem = getDirectory(
-					directory.getFileName().toString(), 
-					fs.getSystem(),
-					directory.normalize().toString(), 
-					"", LocalDate.now());
-			if (fileSystem == null) {
-				fileSystem = createDirectory(
-						directory.getFileName().toString(), 
-						fs.getSystem(),
-						directory.normalize().toString(), 
-						"", LocalDate.now());
-			}
-			VFSNode directoryNode = new VFSNode(fileSystem);
-			addRelation(parentNode, directoryNode);
-		});
-	}
+    private static void notifyUi(@Nullable UI ui, @Nullable FileSystemView view, String message, boolean success) {
+    	if (ui == null) {
+    		return;
+    	}
+    	try {
+    		ui.access(() -> {
+    			Notification.show(message, 5000, Position.MIDDLE)
+    					.addThemeVariants(success ? NotificationVariant.LUMO_SUCCESS : NotificationVariant.LUMO_ERROR);
+    			if (view != null) {
+    				view.refreshAll();
+    			}
+    		});
+    	} catch (UIDetachedException e) {
+    		// Browser-Tab wurde inzwischen geschlossen - Ergebnis steht im Log
+    	}
+    }
 
-	private void scanForFiles(FileSystem fs, VFSNode parentNode, Stream<Path> files) {
-		files.forEach(file -> {
-			if (!Files.isDirectory(file)) {
-				FileNode fileSystem = getBySystemAndAddress(fs.getSystem(), file.normalize().toString());
-				if (fileSystem == null) {
-					fileSystem = createFile(
-							file.getFileName().toString(), 
-							fs.getSystem(),
-							file.normalize().toString(), 
-							"", LocalDate.now());
-					VFSNode vfsNode = null;
-					if (fileSystem instanceof ImageFile) {
-						vfsNode = new ImageNode( (ImageFile) fileSystem);
-					}
-					else {
-						vfsNode = new VFSNode(fileSystem);
-					}
-					addRelation(parentNode, vfsNode);
-				}
-			}
-		});
-	}
-
-	private VFSNode getOrCreateNode(FileNode fs) {
-		VFSNode parentNode = VFSNode.getByFileNode(fs);
-		if (parentNode == null) {
-			parentNode = new VFSNode(fs);
-			addRelation(null, parentNode);
-		}
-		return parentNode;
-	}
-
-	private void addRelation(VFSNode parentNode, VFSNode directoryNode) {
-		data.addItem(parentNode, directoryNode);
-	}
     
     public List<FileSystem> list() {
     	return fileSystemRepository.findAll();
     }
 
-	private VFSNode getRootItem(FileNode fs) {
-		for (VFSNode rootItem : data.getRootItems()) {
-    		if (rootItem.getName().equals(fs.getAddress())) {
-    			return rootItem;
-    		}
-		}
-		VFSNode rootNode = VFSNode.getByFileNode(fs);
-		if (rootNode == null) {
-			rootNode = new VFSNode(fs);
-			addRelation(null,rootNode);
-		}
-		return rootNode;
-	}
-
-    private TreeDataProvider<VFSNode> dataProvider;
-	TreeData<VFSNode> data = new TreeData<VFSNode>();
-	public TreeDataProvider<VFSNode> getTreeDataProvider() {
-		if (dataProvider == null) dataProvider = new TreeDataProvider<VFSNode>(data);
-		return dataProvider;
-	}
 
 	public void countExtension(FileNode fs,String extension) {
 		
@@ -353,78 +292,69 @@ public class FileSystemService {
 		return getDirectoryNames(fs.getAddress()).size();
 	}
 
-	public void scan(UI current, FileSystemView view, FileSystem fileSystem) throws NoSuchFileException {
-		scan(current,view,getOrCreateNode(fileSystem));
-	}
-
 	/** Synchroner Scan eines einzelnen Verzeichnisses (für Lazy Loading im Tree) */
 	public void scanSync(FileNode node) throws NoSuchFileException {
-		FileSystem fs;
-		if (node instanceof FileSystem) {
-			fs = (FileSystem) node;
-		} else {
-			fs = new FileSystem(node.getSystem(), node.getAddress(), node.getName());
-			fs.setId(node.getId());
-			fs.setType(node.getType());
-			fs.setDescription(node.getDescription() != null ? node.getDescription() : "");
-			fs.setSynchDate(node.getSynchDate() != null ? node.getSynchDate() : java.time.LocalDate.now());
-		}
 		try {
-			try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(java.nio.file.Paths.get(node.getAddress()))) {
-				scanForDirectoriesDbOnly(fs, files);
-			}
-			try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(java.nio.file.Paths.get(node.getAddress()))) {
-				scanForFilesDbOnly(fs, files);
-			}
-		} catch (java.io.IOException e) {
-			if (e instanceof NoSuchFileException) throw (NoSuchFileException) e;
-			e.printStackTrace();
+			scanOneLevel(node);
+		} catch (NoSuchFileException e) {
+			throw e;
+		} catch (IOException e) {
+			log.warn("Scan für {} fehlgeschlagen", node.getAddress(), e);
 		}
 	}
 
-	private void scanForDirectoriesDbOnly(FileSystem fs, java.util.stream.Stream<java.nio.file.Path> files) {
-		files.filter(java.nio.file.Files::isDirectory).forEach(directory -> {
-			FileNode existing = getDirectory(
-					directory.getFileName().toString(),
-					fs.getSystem(),
-					directory.normalize().toString(),
-					"", java.time.LocalDate.now());
-			if (existing == null) {
-				createDirectory(
-						directory.getFileName().toString(),
-						fs.getSystem(),
-						directory.normalize().toString(),
-						"", java.time.LocalDate.now());
-			}
-		});
+	/** Legt die direkten Kinder eines Verzeichnisses in der DB an, soweit noch nicht vorhanden. */
+	private ScanResult scanOneLevel(FileNode node) throws IOException {
+		String system = node.getSystem();
+		Path dir = Paths.get(node.getAddress());
+		int newDirectories;
+		int newFiles;
+		try (Stream<Path> entries = Files.list(dir)) {
+			newDirectories = scanForDirectories(system, entries);
+		}
+		try (Stream<Path> entries = Files.list(dir)) {
+			newFiles = scanForFiles(system, entries);
+		}
+		return new ScanResult(newDirectories, newFiles);
 	}
 
-	private void scanForFilesDbOnly(FileSystem fs, java.util.stream.Stream<java.nio.file.Path> files) {
-		files.filter(f -> !java.nio.file.Files.isDirectory(f)).forEach(file -> {
-			FileNode existing = getBySystemAndAddress(fs.getSystem(), file.normalize().toString());
-			if (existing == null) {
-				FileNode node = createFile(
-						file.getFileName().toString(),
-						fs.getSystem(),
-						file.normalize().toString(),
-						"", java.time.LocalDate.now());
-				if (node != null) {
-					try {
-						java.nio.file.attribute.BasicFileAttributes attrs =
-							java.nio.file.Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class);
-						node.setFileSize(attrs.size());
-						node.setCreatedDate(attrs.creationTime().toInstant()
-							.atZone(java.time.ZoneId.systemDefault()).toLocalDate());
-						node.setModifiedDate(attrs.lastModifiedTime().toInstant()
-							.atZone(java.time.ZoneId.systemDefault()).toLocalDate());
-						fileNodeRepository.save(node);
-					} catch (Exception e) {
-						// Dateiattribute nicht verfügbar — kein Problem
-					}
-				}
+	private int scanForDirectories(String system, Stream<Path> entries) {
+		int[] created = {0};
+		entries.filter(Files::isDirectory).forEach(directory -> {
+			String address = directory.normalize().toString();
+			if (getBySystemAndAddress(system, address) == null) {
+				createDirectory(directory.getFileName().toString(), system, address, "", LocalDate.now());
+				created[0]++;
 			}
 		});
+		return created[0];
 	}
+
+	private int scanForFiles(String system, Stream<Path> entries) {
+		int[] created = {0};
+		entries.filter(f -> !Files.isDirectory(f)).forEach(file -> {
+			String address = file.normalize().toString();
+			if (getBySystemAndAddress(system, address) != null) {
+				return;
+			}
+			FileNode node = createFile(file.getFileName().toString(), system, address, "", LocalDate.now());
+			if (node == null) {
+				return;
+			}
+			created[0]++;
+			try {
+				BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
+				node.setFileSize(attrs.size());
+				node.setCreatedDate(attrs.creationTime().toInstant().atZone(ZoneId.systemDefault()).toLocalDate());
+				node.setModifiedDate(attrs.lastModifiedTime().toInstant().atZone(ZoneId.systemDefault()).toLocalDate());
+				fileNodeRepository.save(node);
+			} catch (Exception e) {
+				// Dateiattribute nicht verfügbar - kein Problem
+			}
+		});
+		return created[0];
+	}
+
 
 	public void countDoublettes(FileNode system) {
 		new RuntimeException("not yet implemented");
