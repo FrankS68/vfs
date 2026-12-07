@@ -51,11 +51,9 @@ public class FileSystemService {
         this.fileSystemRepository = fileSystemRepository;
         this.fileNodeRepository = fileNodeRepository;
         this.imageService = imageService;
-		List<FileSystem> fileSystems = list(Pageable.unpaged());
-		if (fileSystems.size() == 0) {
-            createSystem(null,"Public", "P:\\", "private cloud", LocalDate.now());
-            createSystem(null,"Pictures", "C:\\Users\\frank\\Pictures", "my pictures", LocalDate.now());
-        }
+        // Keine fest verdrahteten Dateisysteme mehr: bei leerer DB (z.B. erster Start
+        // der VFS.exe) gab es sonst eine NPE, weil P:\ bzw. der Pfad nicht existiert.
+        // Dateisysteme werden in der Oberflaeche angelegt.
     }
 
 	public void scanAllFileSystems(UI current, FileSystemView view) {
@@ -79,6 +77,10 @@ public class FileSystemService {
     	FileSystem fs = null;
     	if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
     		fs = create(name,name, "system", path.normalize().toString(), description, synchDate);
+    	}
+    	if (fs == null) {
+    		Notification.show("Pfad nicht gefunden: " + address, 3000, Position.TOP_END);
+    		return;
     	}
     	try {
     		
@@ -271,9 +273,8 @@ public class FileSystemService {
 	}
 
     private TreeDataProvider<VFSNode> dataProvider;
-	TreeData<VFSNode> data;
+	TreeData<VFSNode> data = new TreeData<VFSNode>();
 	public TreeDataProvider<VFSNode> getTreeDataProvider() {
-		if (data == null) data = new TreeData<VFSNode>();
 		if (dataProvider == null) dataProvider = new TreeDataProvider<VFSNode>(data);
 		return dataProvider;
 	}
