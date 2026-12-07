@@ -103,6 +103,9 @@
             Ergebnis: target/dist/VFS/VFS.exe (mit eigener Java-Laufzeit) und
             target/dist/VFS-<version>-windows.zip zum Weitergeben. Auf dem Zielrechner
             braucht es weder Maven noch Java: ZIP entpacken, VFS\VFS.exe starten.
+            VFS\VFS-java.cmd startet dasselbe mit dem installierten Java (JAVA_HOME).
+            target/dist/VFS-<version>-windows-ohne-java.zip enthält nur Jar und
+            VFS-java.cmd, für Rechner mit Java ab 21.
             Maven muss mit einer Java-Laufzeit ab 21 laufen, die bin/jpackage enthält.
         -->
         <profile>
@@ -165,9 +168,23 @@
                                         <attrib readonly="false">
                                             <fileset dir="${desktop.dest}/VFS"/>
                                         </attrib>
-                                        <!-- eine Datei zum Weitergeben: auf dem Zielrechner entpacken, VFS\VFS.exe starten -->
+                                        <!-- zweiter Starter neben VFS.exe: nutzt das installierte Java (JAVA_HOME / PATH) -->
+                                        <copy file="${project.basedir}/src/desktop/VFS-java.cmd" todir="${desktop.dest}/VFS">
+                                            <filterchain>
+                                                <replacetokens>
+                                                    <token key="JAR" value="${project.build.finalName}.jar"/>
+                                                </replacetokens>
+                                                <fixcrlf eol="crlf"/>
+                                            </filterchain>
+                                        </copy>
+                                        <!-- mit eigener Laufzeit: entpacken, VFS\VFS.exe (oder VFS\VFS-java.cmd) starten -->
                                         <zip destfile="${desktop.dest}/VFS-${desktop.app-version}-windows.zip"
                                              basedir="${desktop.dest}" includes="VFS/**"/>
+                                        <!-- ohne Laufzeit, für Rechner mit Java ab 21: entpacken, VFS\VFS-java.cmd starten -->
+                                        <zip destfile="${desktop.dest}/VFS-${desktop.app-version}-windows-ohne-java.zip">
+                                            <zipfileset file="${desktop.dest}/VFS/VFS-java.cmd" prefix="VFS"/>
+                                            <zipfileset file="${project.build.directory}/${project.build.finalName}.jar" prefix="VFS/app"/>
+                                        </zip>
                                     </target>
                                 </configuration>
                             </execution>

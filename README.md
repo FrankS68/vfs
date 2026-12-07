@@ -110,11 +110,19 @@ Ergebnis:
 
 | Datei | Wozu |
 |---|---|
-| `target/dist/VFS-1.0.0-windows.zip` | zum Weitergeben: auf dem Zielrechner entpacken, `VFS\VFS.exe` starten |
-| `target/dist/VFS/VFS.exe` | derselbe Inhalt ungepackt, zum Ausprobieren auf dem Build-Rechner |
+| `target/dist/VFS-1.0.0-windows.zip` | mit eigener Java-Laufzeit: entpacken, `VFS\VFS.exe` starten |
+| `target/dist/VFS-1.0.0-windows-ohne-java.zip` | ohne Laufzeit, für Rechner mit Java ab 21: entpacken, `VFS\VFS-java.cmd` starten |
+| `target/dist/VFS/` | das große Paket ungepackt, zum Ausprobieren auf dem Build-Rechner |
 
-Das Paket bringt seine eigene Java-Laufzeit mit. Auf dem Zielrechner braucht es weder
-Maven noch Java, nur die Secrets-Datei (siehe unten).
+Auf dem Zielrechner braucht es kein Maven, nur die Secrets-Datei (siehe unten).
+Das große Paket enthält beide Starter nebeneinander:
+
+| Starter | Java |
+|---|---|
+| `VFS.exe` | die mitgelieferte Laufzeit, unabhängig davon, was installiert ist |
+| `VFS-java.cmd` | das installierte Java: `%JAVA_HOME%\bin\java.exe`, sonst `java` aus dem `PATH` |
+
+Beide nutzen dasselbe Jar und dieselben Daten unter `%USERPROFILE%\.vfs`.
 
 Als Laufzeit wird die Java-Installation, mit der Maven läuft, komplett ins Paket kopiert
 (auch eine JRE ohne `jmods` wie Eclipses JustJ). Eine andere Laufzeit ab Java 21 wählt
