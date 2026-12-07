@@ -106,7 +106,10 @@
             VFS\VFS-java.cmd startet dasselbe mit dem installierten Java (JAVA_HOME).
             target/dist/VFS-<version>-windows-ohne-java.zip enthält nur Jar und
             VFS-java.cmd, für Rechner mit Java ab 21.
-            Maven muss mit einer Java-Laufzeit ab 21 laufen, die bin/jpackage enthält.
+            Braucht jpackage aus einem JDK ab 21. Gesucht wird in dieser Reihenfolge:
+            -Ddesktop.jpackage=C:\pfad\zum\jdk\bin\jpackage.exe, die Java-Laufzeit,
+            mit der Maven läuft, dann JAVA_HOME. Läuft Maven mit einer JRE ohne
+            jpackage (z.B. JustJ aus Eclipse), reicht also ein installiertes JDK in JAVA_HOME.
         -->
         <profile>
             <id>desktop</id>
@@ -122,6 +125,8 @@
                     -Ddesktop.runtime-image=C:\pfad\zur\jre
                 -->
                 <desktop.runtime-image>${java.home}</desktop.runtime-image>
+                <!-- leer: jpackage selbst suchen (siehe oben) -->
+                <desktop.jpackage></desktop.jpackage>
             </properties>
             <build>
                 <plugins>
@@ -142,7 +147,30 @@
                                         <delete dir="${desktop.dest}/VFS"/>
                                         <copy file="${project.build.directory}/${project.build.finalName}.jar"
                                               todir="${desktop.input}"/>
-                                        <exec executable="${java.home}/bin/jpackage" failonerror="true">
+                                        <!-- jpackage suchen; Ant-Properties sind unveränderlich, der erste Treffer gilt -->
+                                        <property environment="env"/>
+                                        <condition property="jpackage.tool" value="${desktop.jpackage}">
+                                            <not><equals arg1="${desktop.jpackage}" arg2=""/></not>
+                                        </condition>
+                                        <condition property="jpackage.tool" value="${java.home}/bin/jpackage.exe">
+                                            <available file="${java.home}/bin/jpackage.exe"/>
+                                        </condition>
+                                        <condition property="jpackage.tool" value="${java.home}/bin/jpackage">
+                                            <available file="${java.home}/bin/jpackage"/>
+                                        </condition>
+                                        <condition property="jpackage.tool" value="${env.JAVA_HOME}/bin/jpackage.exe">
+                                            <available file="${env.JAVA_HOME}/bin/jpackage.exe"/>
+                                        </condition>
+                                        <condition property="jpackage.tool" value="${env.JAVA_HOME}/bin/jpackage">
+                                            <available file="${env.JAVA_HOME}/bin/jpackage"/>
+                                        </condition>
+                                        <fail unless="jpackage.tool">jpackage nicht gefunden.
+Maven läuft mit ${java.home}, das ist eine JRE ohne jpackage (z.B. JustJ aus Eclipse).
+Abhilfe: ein JDK ab 21 installieren (z.B. winget install EclipseAdoptium.Temurin.21.JDK)
+und JAVA_HOME darauf setzen, oder beim Build angeben:
+  -Ddesktop.jpackage=C:\Program Files\...\jdk-21\bin\jpackage.exe</fail>
+                                        <echo level="info" message="jpackage: ${jpackage.tool}, Laufzeit im Paket: ${desktop.runtime-image}"/>
+                                        <exec executable="${jpackage.tool}" failonerror="true">
                                             <arg value="--type"/>
                                             <arg value="app-image"/>
                                             <arg value="--name"/>
