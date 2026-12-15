@@ -67,6 +67,16 @@ public class DesktopLauncher {
         openBrowser(urlFor(event.getArgs()));
     }
 
+    /**
+     * Starter, über den VFS gerade läuft: {@code VFS.exe} (jpackage setzt
+     * {@code jpackage.app-path}) oder {@code VFS-java.cmd} ({@code vfs.launcher});
+     * leer beim Start aus der IDE oder per {@code java -jar}.
+     */
+    public static Optional<String> currentLauncher() {
+        return ExplorerIntegration.launcher(System.getProperty("jpackage.app-path"),
+                System.getProperty("vfs.launcher"));
+    }
+
     /** Start-URL: mit Ordner-Argument direkt auf den Ordner, sonst die Startseite. */
     static String urlFor(String[] args) {
         return folderArgument(args)
