@@ -174,6 +174,39 @@ Die EXE nutzt das Spring-Profil `desktop` mit festen Pfaden unter `%USERPROFILE%
 Ohne die Secrets-Datei startet VFS nicht, weil mindestens ein OAuth-Provider aktiv sein muss.
 Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSystem List“ an.
 
+### Updates
+
+Unten im Seitenmenü stehen die laufende Version und der Update-Kanal:
+
+| Kanal | Woher |
+|---|---|
+| Release | freigegebene Versionen: GitHub-Release zu einem Tag `vX.Y.Z` |
+| Snapshot | zusätzlich jeder Stand von `main`: Vorab-Release `snapshot` |
+
+VFS sucht beim Start nach einer neueren Version im gewählten Kanal, sonst über
+„Nach Updates suchen“. „Update … laden“ lädt das Paket der eigenen Variante (mit oder
+ohne Java), prüft die SHA-256-Prüfsumme und packt es nach `%USERPROFILE%\.vfs\updates`
+aus. „Jetzt neu starten“ beendet VFS; ein Skript wartet darauf, kopiert das neue
+Paket über die Installation und startet VFS wieder (Protokoll:
+`.vfs\updates\update.log`). Daten und Einstellungen unter `.vfs` bleiben unberührt.
+
+Neuer ist, was eine höhere Build-Nummer hat. Ein selbst gebautes Paket hat Build 0,
+dafür wird also jedes veröffentlichte Paket angeboten. Die Pakete baut der Workflow
+`.github/workflows/windows-paket.yml` auf einem Windows-Server von GitHub:
+
+| Auslöser | Ergebnis |
+|---|---|
+| Tag `vX.Y.Z` (z.B. über „Draft a new release“ auf GitHub) | Release `vX.Y.Z` |
+| Merge auf `main` | Vorab-Release `snapshot`, ersetzt das vorige |
+| Pull Request | nur Bauen und Testen; die ZIPs hängen 7 Tage am Lauf |
+
+witch-auth kommt dabei aus GitHub Packages. Reicht das automatische Token des
+Workflows dafür nicht, ein Token mit `read:packages` als Repository-Secret
+`WITCH_AUTH_TOKEN` hinterlegen.
+
+Updates gibt es nur, wenn VFS über `VFS.exe` oder `VFS-java.cmd` aus einem
+entpackten Paket läuft, nicht beim Start aus der IDE.
+
 ## Docker
 
 **Bauen:** `witch-auth` kommt aus GitHub Packages, deshalb braucht der Build einen GitHub-Token

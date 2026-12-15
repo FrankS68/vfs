@@ -27,6 +27,8 @@ import com.vaadin.flow.theme.lumo.LumoUtility;
 import org.springframework.beans.factory.ObjectProvider;
 
 import consulting.segieth.ExplorerIntegration;
+import consulting.segieth.update.UpdatePanel;
+import consulting.segieth.update.UpdateService;
 import de.witchcafe.auth.CurrentUser;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 
@@ -36,7 +38,8 @@ public final class MainLayout extends AppLayout {
 
     private final CurrentUser currentUser;
 
-    MainLayout(CurrentUser currentUser, ObjectProvider<ExplorerIntegration> explorerIntegration) {
+    MainLayout(CurrentUser currentUser, ObjectProvider<ExplorerIntegration> explorerIntegration,
+            ObjectProvider<UpdateService> updateService) {
         this.currentUser = currentUser;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
@@ -44,6 +47,11 @@ public final class MainLayout extends AppLayout {
         explorerIntegration.ifAvailable(explorer -> {
             if (explorer.isAvailable()) {
                 addToDrawer(createExplorerToggle(explorer));
+            }
+        });
+        updateService.ifAvailable(updates -> {
+            if (updates.isAvailable()) {
+                addToDrawer(new UpdatePanel(updates));
             }
         });
         addToNavbar(createNavbar());
