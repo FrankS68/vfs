@@ -26,4 +26,18 @@ class DesktopTrayTest {
         assertTrue(text.contains("Port 8080 is already in use"));
         assertTrue(text.contains("vfs.log"));
     }
+
+    @Test
+    void ohneAnzeigeBleibtEsHeadless() {
+        String os = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Linux");
+            assertTrue(!Application.hasDisplay(java.util.Map.of()));
+            assertTrue(Application.hasDisplay(java.util.Map.of("DISPLAY", ":0")));
+            System.setProperty("os.name", "Windows 11");
+            assertTrue(Application.hasDisplay(java.util.Map.of()));
+        } finally {
+            System.setProperty("os.name", os);
+        }
+    }
 }

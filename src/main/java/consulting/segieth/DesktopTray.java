@@ -1,5 +1,6 @@
 package consulting.segieth;
 
+import java.awt.AWTError;
 import java.awt.AWTException;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -59,11 +60,25 @@ public class DesktopTray {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onReady() {
-        if (GraphicsEnvironment.isHeadless() || !SystemTray.isSupported()) {
+        if (!traySupported()) {
             log.info("Kein Infobereich verfügbar, VFS läuft ohne Symbol");
             return;
         }
         EventQueue.invokeLater(this::install);
+    }
+
+    /**
+     * Gibt es einen Infobereich? Ist eine Anzeige eingestellt, aber nicht erreichbar
+     * (z.B. DISPLAY unter Linux ohne laufenden X-Server), wirft AWT statt
+     * {@code false} zu liefern; VFS soll dann trotzdem starten.
+     */
+    static boolean traySupported() {
+        try {
+            return !GraphicsEnvironment.isHeadless() && SystemTray.isSupported();
+        } catch (AWTError | LinkageError e) {
+            log.info("Anzeige nicht erreichbar: {}", e.getMessage());
+            return false;
+        }
     }
 
     private void install() {
