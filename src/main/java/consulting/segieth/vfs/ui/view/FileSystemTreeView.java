@@ -108,7 +108,9 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         multiActionBar = createMultiActionBar();
 
         fileSystemTree = new TreeGrid<>();
-        fileSystemTree.setDataProvider(new FileSystemTreeDataProvider(treeService, tagService, currentUser));
+        fileSystemTree.setDataProvider(new FileSystemTreeDataProvider(treeService, tagService, currentUser,
+                // erst nach dem laufenden Datenabruf neu zeichnen, nicht mittendrin
+                folder -> UI.getCurrent().access(() -> redraw(treeService.withAncestors(folder), false))));
         duplicateDialogs = new DuplicateDialogs(duplicateService, treeService, tagService, hashService, canEdit, fileSystemTree);
 
         // Name-Spalte
@@ -449,8 +451,10 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             Thread thread = new Thread(() -> {
                 try {
                     fsService.scanSync(target);
+                    // Ordner und Vorfahren neu berechnen: Galerie-Knopf, wenn jetzt Bilder da sind
+                    List<VFSNode> fresh = treeService.withAncestors(new VFSNode<>(target));
                     ui.access(() -> {
-                        fileSystemTree.getDataProvider().refreshItem(selectedNode, true);
+                        redraw(fresh, true);
                         handle.success("Scan abgeschlossen");
                     });
                 } catch (NoSuchFileException e) {
@@ -462,6 +466,20 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             thread.start();
         } else {
             Notification.show("Bitte ein Verzeichnis auswählen", 2000, Notification.Position.BOTTOM_START);
+        }
+    }
+
+    /**
+     * Zeilen mit frisch berechneten Knoten neu zeichnen (gleiche Id, also dieselben
+     * Zeilen); beim ersten auf Wunsch auch die Kinder neu laden.
+     */
+    private void redraw(List<VFSNode> nodes, boolean withChildrenOfFirst) {
+        for (int i = 0; i < nodes.size(); i++) {
+            VFSNode node = nodes.get(i);
+            fileSystemTree.getDataProvider().refreshItem(node, i == 0 && withChildrenOfFirst);
+            if (selectedNode != null && selectedNode.equals(node)) {
+                selectedNode = node;
+            }
         }
     }
 

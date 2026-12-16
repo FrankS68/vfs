@@ -2,12 +2,14 @@ package consulting.segieth.vfs.ui.view;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import com.vaadin.flow.data.provider.hierarchy.AbstractBackEndHierarchicalDataProvider;
 import com.vaadin.flow.data.provider.hierarchy.HierarchicalQuery;
 
 import consulting.segieth.vfs.domain.FileNode;
+import consulting.segieth.vfs.service.ImageNode;
 import consulting.segieth.vfs.service.TagService;
 import consulting.segieth.vfs.service.TreeService;
 import consulting.segieth.vfs.service.VFSNode;
@@ -33,11 +35,19 @@ class FileSystemTreeDataProvider extends AbstractBackEndHierarchicalDataProvider
     private final TreeService treeService;
     private final TagService tagService;
     private final CurrentUser currentUser;
+    /** Bekommt einen Ordner, unter dem das Aufklappen (Scan) erstmals Bilder gefunden hat. */
+    private final Consumer<VFSNode> imagesFound;
 
     FileSystemTreeDataProvider(TreeService treeService, TagService tagService, CurrentUser currentUser) {
+        this(treeService, tagService, currentUser, node -> { });
+    }
+
+    FileSystemTreeDataProvider(TreeService treeService, TagService tagService, CurrentUser currentUser,
+            Consumer<VFSNode> imagesFound) {
         this.treeService = treeService;
         this.tagService = tagService;
         this.currentUser = currentUser;
+        this.imagesFound = imagesFound;
     }
 
         @Override
@@ -108,7 +118,14 @@ class FileSystemTreeDataProvider extends AbstractBackEndHierarchicalDataProvider
                 return children.stream().skip(query.getOffset()).limit(query.getLimit());
             }
 
-            return treeService.getChildren(parent).stream()
+            List<VFSNode> children = treeService.getChildren(parent); // scannt beim ersten Aufklappen
+            if (!parent.isHasImages() && children.stream()
+                    .anyMatch(child -> child instanceof ImageNode || child.isHasImages())) {
+                // Die Zeile des Ordners wurde vor dem Scan ohne Galerie-Knopf gezeichnet
+                parent.setHasImages(true);
+                imagesFound.accept(parent);
+            }
+            return children.stream()
                     .skip(query.getOffset()).limit(query.getLimit());
         }
 }

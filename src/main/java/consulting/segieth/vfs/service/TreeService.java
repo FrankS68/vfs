@@ -2,6 +2,7 @@ package consulting.segieth.vfs.service;
 
 import java.nio.file.NoSuchFileException;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -94,6 +95,24 @@ public class TreeService {
         }
         FileNode parentNode = fileNodeRepository.findBySystemAndAddress(node.getSystem(), parent.toString());
         return parentNode == null ? null : toNode(parentNode);
+    }
+
+    /**
+     * Knoten und alle Vorfahren bis zum Dateisystem, frisch aus der DB berechnet
+     * (Galerie-, Duplikat-Markierung). Nach einem Scan, damit der Baum diese
+     * Zeilen neu zeichnen kann.
+     */
+    public List<VFSNode> withAncestors(VFSNode node) {
+        List<VFSNode> chain = new ArrayList<>();
+        if (node == null || node.getFileNode() == null) {
+            return chain;
+        }
+        VFSNode current = toNode(node.getFileNode());
+        while (current != null && chain.size() < 1000) {
+            chain.add(current);
+            current = getParent(current);
+        }
+        return chain;
     }
 
     /** Hat ein Knoten (potentiell) Kinder? */
