@@ -7,8 +7,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,14 +21,23 @@ import java.util.regex.Pattern;
  * {@code %USERPROFILE%\.vfs} mit {@code data}, {@code logs} und {@code config}
  * an und dort die Vorlage {@code config\application.properties}, falls sie fehlt.
  * <p>
- * Ohne eingetragenen OAuth-Provider kann VFS nicht starten. Statt Springs
- * Fehlermeldung erklärt VFS dann im Konsolenfenster, was einzutragen ist, öffnet
- * die Datei im Editor und beendet sich.
+ * Das Paket aus dem GitHub-Build bringt einen Google-Login mit (OAuth-Client vom
+ * Typ Desktop-App, dessen Secret laut Google nicht geheim ist). Er gilt, solange
+ * die eigene Datei keinen Google-Zugang einträgt; die Datei ist dann nicht nötig.
+ * <p>
+ * Ohne eingebauten Login und ohne eingetragenen OAuth-Provider kann VFS nicht
+ * starten. Statt Springs Fehlermeldung erklärt VFS dann im Konsolenfenster, was
+ * einzutragen ist, öffnet die Datei im Editor und beendet sich.
  */
 final class DesktopSetup {
 
     /** Vorlage im Jar, aus {@code config/application.properties.example} (siehe pom.xml). */
     static final String TEMPLATE = "/vfs-config/application.properties.example";
+
+    /** Eingebauter Login, beim Bauen gefüllt (siehe pom.xml, vfs.google.*). */
+    static final String BUILT_IN_LOGIN = "/vfs-desktop-login.properties";
+
+    private static final String GOOGLE = "spring.security.oauth2.client.registration.google.";
 
     private static final Pattern CLIENT_ID =
             Pattern.compile("spring\\.security\\.oauth2\\.client\\.registration\\.([^.]+)\\.client-id");
@@ -37,6 +49,10 @@ final class DesktopSetup {
         CREATED,
         /** Datei vorhanden, aber kein Provider mit client-id eingetragen. */
         INCOMPLETE
+    }
+
+    /** OAuth-Client, der in VFS.exe eingebaut ist. */
+    record Login(String clientId, String clientSecret) {
     }
 
     private DesktopSetup() {
@@ -51,9 +67,13 @@ final class DesktopSetup {
     static boolean ensureReady() {
         Path home = Paths.get(System.getProperty("user.home"), ".vfs");
         Path config = configFile(home);
+        Optional<Login> builtIn = builtInLogin();
         Result result;
         try {
-            result = prepare(home);
+            result = prepare(home, builtIn.isPresent());
+            if (result == Result.READY && builtIn.isPresent() && !configuresGoogle(config)) {
+                googleProperties(builtIn.get()).forEach(System::setProperty);
+            }
         } catch (IOException e) {
             System.err.println("VFS konnte " + home + " nicht anlegen: " + e);
             waitForEnter();
@@ -72,12 +92,19 @@ final class DesktopSetup {
         return home.resolve("config").resolve("application.properties");
     }
 
-    /** Legt die Ordner und, falls nötig, die Vorlage an und prüft die Secrets. */
-    static Result prepare(Path home) throws IOException {
+    /**
+     * Legt die Ordner und, falls nötig, die Vorlage an und prüft die Secrets.
+     *
+     * @param builtInLogin ist ein Login eingebaut, braucht es keine eigene Datei
+     */
+    static Result prepare(Path home, boolean builtInLogin) throws IOException {
         Files.createDirectories(home.resolve("data"));
         Files.createDirectories(home.resolve("logs"));
         Path config = configFile(home);
         Files.createDirectories(config.getParent());
+        if (builtInLogin) {
+            return Result.READY;
+        }
         if (Files.notExists(config)) {
             try (InputStream template = DesktopSetup.class.getResourceAsStream(TEMPLATE)) {
                 if (template == null) {
@@ -88,6 +115,47 @@ final class DesktopSetup {
             return Result.CREATED;
         }
         return configuredProviders(config).isEmpty() ? Result.INCOMPLETE : Result.READY;
+    }
+
+    private static boolean configuresGoogle(Path config) throws IOException {
+        return Files.exists(config) && configuredProviders(config).contains("google");
+    }
+
+    /** Der beim Bauen eingetragene Google-Login, falls ID und Secret gesetzt sind. */
+    static Optional<Login> builtInLogin() {
+        try (InputStream in = DesktopSetup.class.getResourceAsStream(BUILT_IN_LOGIN)) {
+            if (in == null) {
+                return Optional.empty();
+            }
+            Properties props = new Properties();
+            props.load(in);
+            return login(props);
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+
+    static Optional<Login> login(Properties props) {
+        String id = props.getProperty("google.client-id", "").trim();
+        String secret = props.getProperty("google.client-secret", "").trim();
+        if (!isSet(id) || !isSet(secret)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Login(id, secret));
+    }
+
+    /** Leer oder ungefiltert ({@code @vfs...@}, {@code %VAR%}) gilt als nicht gesetzt. */
+    private static boolean isSet(String value) {
+        return !value.isEmpty() && !value.startsWith("@") && !value.contains("%");
+    }
+
+    /** Spring-Properties für den eingebauten Google-Login. */
+    static Map<String, String> googleProperties(Login login) {
+        Map<String, String> props = new LinkedHashMap<>();
+        props.put(GOOGLE + "client-id", login.clientId());
+        props.put(GOOGLE + "client-secret", login.clientSecret());
+        props.put(GOOGLE + "scope", "openid,profile,email");
+        return props;
     }
 
     /** Provider-IDs mit nicht leerer client-id, z. B. {@code google}. */

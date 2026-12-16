@@ -171,10 +171,14 @@ Die EXE nutzt das Spring-Profil `desktop` mit festen Pfaden unter `%USERPROFILE%
 | OAuth-Secrets | `.vfs\config\application.properties` (Vorlage: `config/application.properties.example`) |
 | Log | `.vfs\logs\vfs.log` |
 
-Beim ersten Start legt VFS diese Ordner selbst an, dazu die Secrets-Datei aus der Vorlage,
-und öffnet sie im Editor. Solange dort kein OAuth-Provider mit `client-id` eingetragen ist,
-erklärt VFS das im Konsolenfenster und beendet sich; nach dem Eintragen VFS neu starten.
-Ist VFS schon auf einem anderen Rechner eingerichtet, kann man die Datei von dort kopieren.
+Das Paket aus dem GitHub-Build bringt einen **Google-Login** mit (OAuth-Client vom Typ
+Desktop-App, Client-ID in `pom.xml`, Secret im Repository-Secret `GOOGLE_DESKTOP_CLIENT_SECRET`).
+Damit startet VFS.exe ohne Einrichtung; die Secrets-Datei braucht man nur für weitere Provider
+oder einen eigenen Google-Client, der den eingebauten dann ersetzt.
+
+Ein lokal gebautes Paket ohne Secret (`-Dvfs.google.client-secret=...` fehlt) legt beim ersten
+Start die Secrets-Datei aus der Vorlage an und öffnet sie im Editor. Solange dort kein Provider
+mit `client-id` eingetragen ist, erklärt VFS das im Konsolenfenster und beendet sich.
 Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSystem List“ an.
 
 ### Updates
