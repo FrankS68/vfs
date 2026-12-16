@@ -77,6 +77,8 @@ jobs:
         shell: cmd
         env:
           PACKAGES_TOKEN: ${{ secrets.WITCH_AUTH_TOKEN || secrets.GITHUB_TOKEN }}
+          # Secret des Google-Clients (Typ Desktop-App) fuer den eingebauten Login von VFS.exe
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: >
           mvnw.cmd -B clean package -Pdesktop
           -Ddesktop.app-version=%VFS_VERSION%
@@ -85,6 +87,7 @@ jobs:
           -Dvfs.build=%GITHUB_RUN_NUMBER%
           -Dvfs.channel=%VFS_CHANNEL%
           -Dvfs.commit=%GITHUB_SHA%
+          -Dvfs.google.client-secret=%GOOGLE_DESKTOP_CLIENT_SECRET%
 
       - name: Update-Beschreibung (vfs-update.json)
         shell: bash

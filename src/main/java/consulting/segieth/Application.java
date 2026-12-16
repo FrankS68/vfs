@@ -37,6 +37,10 @@ public class Application implements AppShellConfigurator {
         if (DesktopLauncher.handOverToRunningInstance(args)) {
             return;
         }
+        if (DesktopLauncher.isDesktopProfile(args, System.getProperty("spring.profiles.active"),
+                System.getenv("SPRING_PROFILES_ACTIVE")) && !DesktopSetup.ensureReady()) {
+            System.exit(1);
+        }
         SpringApplication.run(Application.class, args);
     }
 }
