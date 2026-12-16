@@ -74,12 +74,21 @@ public class FolderOpenService {
     }
 
     /**
-     * Nimmt einen Ordner als neues Dateisystem auf. Der Name ist der Ordnername,
+     * Nimmt einen Ordner als neues Dateisystem auf; ist er schon eines, bleibt es
+     * bei dem vorhandenen. Der Name ist der Ordnername,
      * bei Namensgleichheit mit Zähler („Fotos (2)“), weil der Name als Schlüssel
      * ({@code system}) der Knoten dient.
      */
-    public FileSystem addFileSystem(Path folder) {
+    public synchronized FileSystem addFileSystem(Path folder) {
         Path normalized = folder.toAbsolutePath().normalize();
+        // Schon eingetragen (z.B. Doppelklick, zweiter Tab): das vorhandene nehmen
+        Optional<FileSystem> existing = fileSystemRepository.findAllByType("system").stream()
+                .filter(fs -> pathOf(fs).filter(normalized::equals).isPresent())
+                .findFirst();
+        if (existing.isPresent()) {
+            log.info("{} ist schon Dateisystem {}", normalized, existing.get().getSystem());
+            return existing.get();
+        }
         String base = normalized.getFileName() != null ? normalized.getFileName().toString() : normalized.toString();
         Set<String> taken = fileSystemRepository.findAllByType("system").stream()
                 .map(FileNode::getSystem)
