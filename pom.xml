@@ -246,8 +246,8 @@ und JAVA_HOME darauf setzen, oder beim Build angeben:
                                             <arg value="${desktop.runtime-image}"/>
                                             <arg value="--dest"/>
                                             <arg value="${desktop.dest}"/>
-                                            <!-- Konsolenfenster mit Log; Schließen beendet VFS -->
-                                            <arg value="--win-console"/>
+                                            <!-- ohne win-console: kein Konsolenfenster, VFS steckt im
+                                                 Infobereich (DesktopTray); das Log steht in .vfs\logs -->
                                             <!-- Profil als Java-Option, nicht als Argument: Argumente beim
                                                  Aufruf (VFS.exe "C:\Ordner" aus dem Explorer) ersetzen die
                                                  eingebauten Argumente, Java-Optionen bleiben -->

@@ -26,8 +26,9 @@ import java.util.regex.Pattern;
  * die eigene Datei keinen Google-Zugang einträgt; die Datei ist dann nicht nötig.
  * <p>
  * Ohne eingebauten Login und ohne eingetragenen OAuth-Provider kann VFS nicht
- * starten. Statt Springs Fehlermeldung erklärt VFS dann im Konsolenfenster, was
- * einzutragen ist, öffnet die Datei im Editor und beendet sich.
+ * starten. Statt Springs Fehlermeldung öffnet VFS dann die Datei im Editor,
+ * erklärt in einem Meldungsfenster (mit Konsole: dort), was einzutragen ist, und
+ * beendet sich.
  */
 final class DesktopSetup {
 
@@ -75,16 +76,14 @@ final class DesktopSetup {
                 googleProperties(builtIn.get()).forEach(System::setProperty);
             }
         } catch (IOException e) {
-            System.err.println("VFS konnte " + home + " nicht anlegen: " + e);
-            waitForEnter();
+            DesktopMessages.error("VFS", "VFS konnte " + home + " nicht anlegen:" + System.lineSeparator() + e);
             return false;
         }
         if (result == Result.READY) {
             return true;
         }
-        System.out.println(message(result, config));
         openInEditor(config);
-        waitForEnter();
+        DesktopMessages.info("VFS einrichten", message(result, config));
         return false;
     }
 
@@ -201,22 +200,6 @@ final class DesktopSetup {
             new ProcessBuilder("notepad.exe", file.toString()).start();
         } catch (IOException e) {
             System.err.println("Editor konnte nicht geöffnet werden: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Hält das Konsolenfenster von VFS.exe offen, damit die Meldung lesbar bleibt.
-     * VFS-java.cmd ({@code vfs.launcher} gesetzt) wartet selbst mit {@code pause}.
-     */
-    private static void waitForEnter() {
-        if (System.getProperty("vfs.launcher") != null || System.console() == null) {
-            return;
-        }
-        System.out.println("Enter drücken zum Schließen.");
-        try {
-            System.in.read();
-        } catch (IOException e) {
-            // Fenster schließt sich dann eben sofort
         }
     }
 }

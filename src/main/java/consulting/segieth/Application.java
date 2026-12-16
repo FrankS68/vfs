@@ -2,6 +2,7 @@ package consulting.segieth;
 
 import com.vaadin.flow.theme.lumo.Lumo;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
@@ -37,10 +38,36 @@ public class Application implements AppShellConfigurator {
         if (DesktopLauncher.handOverToRunningInstance(args)) {
             return;
         }
-        if (DesktopLauncher.isDesktopProfile(args, System.getProperty("spring.profiles.active"),
-                System.getenv("SPRING_PROFILES_ACTIVE")) && !DesktopSetup.ensureReady()) {
+        boolean desktop = DesktopLauncher.isDesktopProfile(args, System.getProperty("spring.profiles.active"),
+                System.getenv("SPRING_PROFILES_ACTIVE"));
+        if (!desktop) {
+            SpringApplication.run(Application.class, args);
+            return;
+        }
+        if (!DesktopSetup.ensureReady()) {
             System.exit(1);
         }
-        SpringApplication.run(Application.class, args);
+        try {
+            // nicht headless: Symbol im Infobereich (DesktopTray) und Meldungsfenster
+            new SpringApplicationBuilder(Application.class).headless(false).run(args);
+        } catch (RuntimeException | Error e) {
+            // VFS.exe hat kein Konsolenfenster: Spring meldet den Fehler nur im Log
+            DesktopMessages.error("VFS konnte nicht starten", startFailure(e));
+            System.exit(1);
+        }
+    }
+
+    /** Kurzfassung eines Startfehlers für das Meldungsfenster. */
+    static String startFailure(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String reason = root.getMessage() != null ? root.getMessage() : root.getClass().getSimpleName();
+        String log = System.getProperty("user.home") + java.io.File.separator + ".vfs"
+                + java.io.File.separator + "logs" + java.io.File.separator + "vfs.log";
+        return "VFS konnte nicht starten:" + System.lineSeparator() + System.lineSeparator()
+                + reason + System.lineSeparator() + System.lineSeparator()
+                + "Einzelheiten stehen in" + System.lineSeparator() + log;
     }
 }
