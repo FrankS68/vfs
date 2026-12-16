@@ -63,7 +63,7 @@ public class DesktopLauncher {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onReady(ApplicationReadyEvent event) {
-        log.info("VFS bereit: {} (Schließen dieses Fensters beendet VFS)", URL);
+        log.info("VFS bereit: {} (Beenden über das Symbol im Infobereich)", URL);
         openBrowser(urlFor(event.getArgs()));
     }
 

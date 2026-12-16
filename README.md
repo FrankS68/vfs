@@ -140,8 +140,11 @@ winget install EclipseAdoptium.Temurin.21.JDK
 Alternativ gibt man den Pfad direkt an:
 `-Ddesktop.jpackage="C:\Program Files\Eclipse Adoptium\jdk-21…\bin\jpackage.exe"`.
 
-Beim Start öffnet VFS ein Konsolenfenster mit dem Log und danach den Browser auf
-`http://localhost:8080/`. Wer das Konsolenfenster schließt, beendet VFS. Ein zweiter
+VFS.exe läuft ohne Konsolenfenster und öffnet beim Start den Browser auf
+`http://localhost:8080/`. Solange VFS läuft, steht ein Ordner-Symbol im Infobereich
+neben der Uhr: Doppelklick öffnet VFS im Browser, das Menü bietet „VFS öffnen“,
+„Log anzeigen“ (`.vfs\logs\vfs.log`) und „Beenden“. Startfehler zeigt VFS in einem
+Meldungsfenster. `VFS-java.cmd` läuft weiterhin mit Konsolenfenster. Ein zweiter
 Start öffnet nur den Browser zur laufenden Instanz. VFS ist im Desktop-Betrieb nur
 auf dem eigenen Rechner erreichbar (`127.0.0.1`).
 
@@ -178,7 +181,7 @@ oder einen eigenen Google-Client, der den eingebauten dann ersetzt.
 
 Ein lokal gebautes Paket ohne Secret (`-Dvfs.google.client-secret=...` fehlt) legt beim ersten
 Start die Secrets-Datei aus der Vorlage an und öffnet sie im Editor. Solange dort kein Provider
-mit `client-id` eingetragen ist, erklärt VFS das im Konsolenfenster und beendet sich.
+mit `client-id` eingetragen ist, erklärt VFS das in einem Meldungsfenster und beendet sich.
 Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSystem List“ an.
 
 ### Updates
