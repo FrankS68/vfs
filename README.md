@@ -14,9 +14,9 @@ Technik: Java 21, Spring Boot 4, Vaadin 25, H2-Datenbank, Login per OAuth2 über
 |---|---|---|
 | **FileSystem Tree** | `/` | Baum aller Dateisysteme, Verzeichnisse und Tags. Verzeichnisse scannen, Dateien verschieben, taggen, Duplikate unter einem Ordner oder Tag anzeigen und auflösen, Hashes und Thumbnails berechnen |
 | **FileSystem List** | `/filesystem-list` | Dateisysteme anlegen, bearbeiten, löschen (Name, Pfad, Trash-Pfad, Beschreibung); Scan, Hashes, Thumbnails |
-| **Gallery** | `/gallery` | Bilder durchsuchen, mehrere auswählen, taggen, Tags bearbeiten, verschieben |
+| **Gallery** | `/gallery` | Bilder, Videos und Musik durchsuchen, ansehen bzw. abspielen, mehrere auswählen, taggen, Tags bearbeiten, verschieben |
 | **Image List** | `/imagelist` | Bilder als Tabelle |
-| **Triage** | `/triage` | Bilder eines Ordners oder Tags gemeinsam bewerten: 👍 Behalten oder 🗑 Trash, pro Benutzer. Serienbilder werden erkannt und lassen sich zusammen bewerten. Ein Admin verschiebt danach die Bilder mit Konsens für Trash |
+| **Triage** | `/triage` | Bilder, Videos und Musik eines Ordners oder Tags gemeinsam bewerten: 👍 Behalten oder 🗑 Trash, pro Benutzer. Serienbilder werden erkannt und lassen sich zusammen bewerten. Ein Admin verschiebt danach die Bilder mit Konsens für Trash |
 | **Duplikate** | `/duplicates` | Doppelte Dateien finden und in den Trash verschieben |
 
 Wichtige Regeln:
@@ -28,8 +28,16 @@ Wichtige Regeln:
 - **Anmeldung:** Lesen geht ohne Login (Tree, Gallery, Image List), ändernde Aktionen, Triage,
   Duplikate und die FileSystem-Liste nur angemeldet. Der erste Login mit
   `witch-auth.first-admin-email` wird Admin.
+- **Videos und Musik** erkennt der Scan an der Dateiendung (Video: mp4, m4v, mov, webm, ogv, mkv,
+  avi, wmv, mpg, mpeg, 3gp, mts, m2ts; Musik: mp3, m4a, aac, wav, ogg, oga, opus, flac, wma).
+  Sie zählen für den Galerie-Knopf wie Bilder und lassen sich genauso taggen und bewerten.
+  Die Galerie zeigt bei Videos das erste Bild (vom Browser erzeugt, ohne ffmpeg) mit ▶, bei Musik ein
+  Notensymbol; ein Klick spielt ab, mit Spulen. Formate, die der Browser nicht kann (z.B. avi, mkv,
+  wmv, wma), zeigen nur ein Symbol. In der Windows-App öffnet „Im Video-Player öffnen“ die Datei im
+  Standardprogramm.
 - Beim Start entfernt VFS doppelte DB-Einträge (gleiche Adresse und System) und ergänzt fehlende
-  Dateiattribute (Größe, Erstell- und Änderungsdatum).
+  Dateiattribute (Größe, Erstell- und Änderungsdatum). Videos und Musik, die ein älterer Scan als
+  einfache Datei aufgenommen hat, werden dabei zu Medien (Tags und Bewertungen bleiben).
 
 ## Projektstruktur
 

@@ -28,6 +28,9 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 
+import org.springframework.beans.factory.ObjectProvider;
+
+import consulting.segieth.DesktopLauncher;
 import consulting.segieth.vfs.domain.FileVote.Vote;
 import consulting.segieth.vfs.domain.FileVote;
 import consulting.segieth.vfs.domain.ImageFile;
@@ -54,6 +57,9 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
 
     // UI-Elemente
     private final Image mainImage;
+    private final Div imageWrapper;
+    /** Datei im Standardprogramm öffnen; nur im Desktop-Betrieb, sonst {@code null}. */
+    private final java.util.function.Consumer<java.io.File> openExternally;
     private final Span fileNameLabel;
     private final Span progressLabel;
     private final ProgressBar progressBar;
@@ -67,7 +73,10 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
     private final Button adminBtn;
     private final Span seriesHint;
 
-    public TriageView(TriageService triageService, DuplicateService duplicateService, CurrentUser currentUser) {
+    public TriageView(TriageService triageService, DuplicateService duplicateService, CurrentUser currentUser,
+                      ObjectProvider<DesktopLauncher> desktopLauncher) {
+        DesktopLauncher launcher = desktopLauncher.getIfAvailable();
+        this.openExternally = launcher == null ? null : file -> launcher.openWithSystem(file.toPath());
         this.triageService = triageService;
         this.duplicateService = duplicateService;
         this.currentUser = currentUser;
@@ -87,7 +96,7 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
         mainImage.setMaxHeight("60vh");
         mainImage.getStyle().set("object-fit", "contain");
 
-        Div imageWrapper = new Div(mainImage);
+        imageWrapper = new Div(mainImage);
         imageWrapper.getStyle()
                 .set("text-align", "center")
                 .set("background", "#111")
@@ -249,25 +258,36 @@ public class TriageView extends VerticalLayout implements BeforeEnterObserver {
         progressBar.setValue((double) (currentIndex + 1) / images.size());
         progressLabel.setText((currentIndex + 1) + " von " + images.size());
 
-        // Bild
-        if (current.hasThumbnail()) {
-            mainImage.setSrc(ImageSources.thumbnail(current));
+        imageWrapper.removeAll();
+        if (!current.isPicture()) {
+            // Video/Musik: Player statt Bild
+            imageWrapper.add(MediaViews.player(current, "60vh", openExternally));
         } else {
-            mainImage.setSrc("icons/icon.png");
-        }
+            imageWrapper.add(mainImage);
+            if (current.hasThumbnail()) {
+                mainImage.setSrc(ImageSources.thumbnail(current));
+            } else {
+                mainImage.setSrc("icons/icon.png");
+            }
 
-        // Original asynchron laden
-        var ui = getUI().orElse(null);
-        if (ui != null) {
-            Thread thread = new Thread(() -> {
-                try {
-                    java.io.File file = current.getPath().toFile();
-                    if (file.exists()) {
-                        ui.access(() -> mainImage.setSrc(ImageSources.original(file)));
-                    }
-                } catch (Exception ignored) {}
-            });
-            thread.start();
+            // Original asynchron laden
+            var ui = getUI().orElse(null);
+            if (ui != null) {
+                Thread thread = new Thread(() -> {
+                    try {
+                        java.io.File file = current.getPath().toFile();
+                        if (file.exists()) {
+                            ui.access(() -> {
+                                // inzwischen weitergeblättert? Dann nicht mehr setzen
+                                if (images.get(currentIndex) == current) {
+                                    mainImage.setSrc(ImageSources.original(file));
+                                }
+                            });
+                        }
+                    } catch (Exception ignored) {}
+                });
+                thread.start();
+            }
         }
 
         fileNameLabel.setText(current.getName());

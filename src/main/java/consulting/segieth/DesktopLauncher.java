@@ -142,6 +142,19 @@ public class DesktopLauncher {
      * java.awt.headless=true setzt.
      */
     static void openBrowser(String url) {
+        open(url);
+    }
+
+    /**
+     * Öffnet eine Datei mit dem Standardprogramm des Rechners (z.B. ein Video im
+     * Windows-Player). Nur im Desktop-Betrieb: dort laufen Browser und Server auf
+     * demselben Rechner.
+     */
+    public void openWithSystem(java.nio.file.Path file) {
+        open(file.toAbsolutePath().toString());
+    }
+
+    private static void open(String url) {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         String[] cmd;
         if (os.contains("win")) {
@@ -154,7 +167,7 @@ public class DesktopLauncher {
         try {
             new ProcessBuilder(cmd).inheritIO().start();
         } catch (IOException e) {
-            log.warn("Browser konnte nicht geöffnet werden, bitte {} manuell öffnen ({})", url, e.getMessage());
+            log.warn("Konnte {} nicht öffnen, bitte manuell öffnen ({})", url, e.getMessage());
         }
     }
 }
