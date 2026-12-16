@@ -33,7 +33,9 @@ import com.vaadin.flow.theme.lumo.LumoUtility;
 
 import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.domain.ImageFile;
+import consulting.segieth.vfs.domain.FileSystem;
 import consulting.segieth.vfs.service.DuplicateService;
+import consulting.segieth.vfs.service.FileSystemRemovalService;
 import consulting.segieth.vfs.service.FileSystemService;
 import consulting.segieth.vfs.service.FolderOpenService;
 import consulting.segieth.vfs.service.HashService;
@@ -75,6 +77,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
 
     private DuplicateDialogs duplicateDialogs;
     private final FolderOpenService folderOpenService;
+    private final FileSystemRemovalService removalService;
     /** Ordner aus {@code ?open=}, der nach dem Anhängen an die UI geöffnet wird */
     private String pendingOpen;
 
@@ -85,9 +88,11 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                                TagService tagService, CurrentUser currentUser,
                                ProcessLogger processLogger,
                                ImageService imageService, HashService hashService,
-                               FolderOpenService folderOpenService) {
+                               FolderOpenService folderOpenService,
+                               FileSystemRemovalService removalService) {
         super(fsService);
         this.folderOpenService = folderOpenService;
+        this.removalService = removalService;
         this.treeService = treeService;
         this.duplicateService = duplicateService;
         this.moveService = moveService;
@@ -224,9 +229,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         deleteFsBtn.getElement().setAttribute("title", "Ausgewähltes Dateisystem löschen");
         deleteFsBtn.addClickListener(e -> {
             if (selectedFileSystem != null && "system".equals(selectedFileSystem.getType())) {
-                fsService.delete(selectedFileSystem);
-                fileSystemTree.getDataProvider().refreshAll();
-                Notification.show("Dateisystem gelöscht", 2000, Notification.Position.BOTTOM_START);
+                confirmRemoval(selectedFileSystem);
             } else {
                 Notification.show("Bitte ein Root-Dateisystem auswählen", 2000, Notification.Position.BOTTOM_START);
             }
@@ -579,6 +582,108 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         layout.setPadding(false);
         dialog.add(layout);
         dialog.open();
+    }
+
+    /**
+     * Dateisystem samt virtuellem Zwilling entfernen: erst im Hintergrund zählen,
+     * was wegfällt, dann nachfragen, dann im Hintergrund löschen. Beides kann bei
+     * großen Dateisystemen dauern und soll die Seite nicht sperren.
+     */
+    private void confirmRemoval(FileSystem fs) {
+        UI ui = UI.getCurrent();
+        Thread thread = new Thread(() -> {
+            FileSystemRemovalService.Summary summary;
+            try {
+                summary = removalService.preview(fs);
+            } catch (RuntimeException e) {
+                access(ui, () -> Notification.show("Zählen fehlgeschlagen: " + e.getMessage(), 5000,
+                        Notification.Position.TOP_END).addThemeVariants(NotificationVariant.LUMO_ERROR));
+                return;
+            }
+            access(ui, () -> openRemovalDialog(fs, summary));
+        }, "vfs-remove-preview");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void openRemovalDialog(FileSystem fs, FileSystemRemovalService.Summary summary) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Dateisystem „" + fs.getName() + "“ aus VFS entfernen?");
+        Span what = new Span(fs.getAddress());
+        what.getStyle().set("font-family", "monospace");
+        Span details = new Span(removalText(summary));
+        Span disk = new Span("Die Dateien auf der Platte bleiben unberührt, die Tags selbst auch.");
+        VerticalLayout text = new VerticalLayout(what, details, disk);
+        text.setPadding(false);
+        text.setSpacing(true);
+        text.getStyle().set("max-width", "480px");
+
+        Button remove = new Button("Entfernen", e -> {
+            dialog.close();
+            remove(fs);
+        });
+        remove.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
+        remove.setDisableOnClick(true);
+        Button cancel = new Button("Abbrechen", e -> dialog.close());
+        cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        HorizontalLayout buttons = new HorizontalLayout(cancel, remove);
+        buttons.setJustifyContentMode(JustifyContentMode.END);
+        buttons.setWidthFull();
+        VerticalLayout layout = new VerticalLayout(text, buttons);
+        layout.setPadding(false);
+        dialog.add(layout);
+        dialog.open();
+        cancel.focus(); // Enter bricht ab, löscht nicht
+    }
+
+    static String removalText(FileSystemRemovalService.Summary s) {
+        if (s.entries() == 0) {
+            return "Darunter ist noch nichts gescannt, es wird nur der Eintrag des Dateisystems entfernt.";
+        }
+        StringBuilder text = new StringBuilder("Mit entfernt werden ")
+                .append(String.format(java.util.Locale.GERMANY, "%,d", s.entries()))
+                .append(s.entries() == 1 ? " Ordner bzw. Datei" : " Ordner und Dateien");
+        if (s.images() > 0) {
+            text.append(", davon ").append(String.format(java.util.Locale.GERMANY, "%,d", s.images()))
+                    .append(s.images() == 1 ? " Bild" : " Bilder").append(" mit Vorschau");
+        }
+        if (s.tagLinks() > 0) {
+            text.append(", ").append(s.tagLinks()).append(s.tagLinks() == 1 ? " Tag-Zuordnung" : " Tag-Zuordnungen");
+        }
+        if (s.votes() > 0) {
+            text.append(", ").append(s.votes()).append(s.votes() == 1 ? " Bewertung" : " Bewertungen");
+        }
+        return text.append(".").toString();
+    }
+
+    private void remove(FileSystem fs) {
+        UI ui = UI.getCurrent();
+        ProcessLogger.ProcessHandle handle = processLogger.start(ui, ProcessType.REMOVE, fs.getName());
+        Thread thread = new Thread(() -> {
+            try {
+                removalService.remove(fs);
+            } catch (RuntimeException e) {
+                handle.error(e.getMessage());
+                return;
+            }
+            access(ui, () -> {
+                fileSystemTree.deselectAll();
+                selectedFileSystem = null;
+                selectedNode = null;
+                fileSystemTree.getDataProvider().refreshAll();
+                handle.success(fs.getAddress());
+            });
+        }, "vfs-remove");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void access(UI ui, com.vaadin.flow.server.Command command) {
+        try {
+            ui.access(command);
+        } catch (UIDetachedException e) {
+            // Browser-Tab schon zu
+        }
     }
 
     /** Aufklapp-Zustand aus der Session ({@link TreeStateService}) auf den Baum übertragen. */

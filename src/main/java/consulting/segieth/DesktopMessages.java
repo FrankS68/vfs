@@ -34,7 +34,11 @@ final class DesktopMessages {
         if (System.console() != null) {
             waitForEnter();
         } else if (!GraphicsEnvironment.isHeadless()) {
-            showDialog(title, text, error);
+            try {
+                showDialog(title, text, error);
+            } catch (java.awt.AWTError | LinkageError | RuntimeException e) {
+                // Anzeige nicht erreichbar: Text steht in der Ausgabe
+            }
         }
     }
 
@@ -63,12 +67,8 @@ final class DesktopMessages {
             scroll.setPreferredSize(new java.awt.Dimension(700, 400));
             content = scroll;
         }
-        try {
-            JOptionPane.showMessageDialog(null, content, title,
-                    error ? JOptionPane.ERROR_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
-        } catch (RuntimeException e) {
-            // keine Anzeige möglich: Text steht in der Ausgabe
-        }
+        JOptionPane.showMessageDialog(null, content, title,
+                error ? JOptionPane.ERROR_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**

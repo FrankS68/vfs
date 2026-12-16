@@ -48,13 +48,23 @@ public class Application implements AppShellConfigurator {
             System.exit(1);
         }
         try {
-            // nicht headless: Symbol im Infobereich (DesktopTray) und Meldungsfenster
-            new SpringApplicationBuilder(Application.class).headless(false).run(args);
+            // nicht headless: Symbol im Infobereich (DesktopTray) und Meldungsfenster.
+            // Ohne Anzeige bleibt es headless, sonst scheitert AWT schon beim Bildskalieren.
+            new SpringApplicationBuilder(Application.class).headless(!hasDisplay(System.getenv())).run(args);
         } catch (RuntimeException | Error e) {
             // VFS.exe hat kein Konsolenfenster: Spring meldet den Fehler nur im Log
             DesktopMessages.error("VFS konnte nicht starten", startFailure(e));
             System.exit(1);
         }
+    }
+
+    /** Gibt es eine Anzeige? Unter Windows und macOS immer, sonst nur mit X11/Wayland. */
+    static boolean hasDisplay(java.util.Map<String, String> env) {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("win") || os.contains("mac")) {
+            return true;
+        }
+        return !env.getOrDefault("DISPLAY", "").isBlank() || !env.getOrDefault("WAYLAND_DISPLAY", "").isBlank();
     }
 
     /** Kurzfassung eines Startfehlers für das Meldungsfenster. */

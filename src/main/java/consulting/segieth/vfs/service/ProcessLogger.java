@@ -31,7 +31,8 @@ public class ProcessLogger {
         MOVE("📁 Verschieben"),
         HASH("🔑 Hashes berechnen"),
         THUMBNAIL("🖼 Thumbnails"),
-        TRASH("🗑 In Trash");
+        TRASH("🗑 In Trash"),
+        REMOVE("❌ Aus VFS entfernen");
 
         final String label;
         ProcessType(String label) { this.label = label; }
