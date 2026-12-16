@@ -171,7 +171,10 @@ Die EXE nutzt das Spring-Profil `desktop` mit festen Pfaden unter `%USERPROFILE%
 | OAuth-Secrets | `.vfs\config\application.properties` (Vorlage: `config/application.properties.example`) |
 | Log | `.vfs\logs\vfs.log` |
 
-Ohne die Secrets-Datei startet VFS nicht, weil mindestens ein OAuth-Provider aktiv sein muss.
+Beim ersten Start legt VFS diese Ordner selbst an, dazu die Secrets-Datei aus der Vorlage,
+und öffnet sie im Editor. Solange dort kein OAuth-Provider mit `client-id` eingetragen ist,
+erklärt VFS das im Konsolenfenster und beendet sich; nach dem Eintragen VFS neu starten.
+Ist VFS schon auf einem anderen Rechner eingerichtet, kann man die Datei von dort kopieren.
 Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSystem List“ an.
 
 ### Updates

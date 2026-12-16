@@ -86,6 +86,19 @@
     
     <build>
         <defaultGoal>spring-boot:run</defaultGoal>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Vorlage der Secrets: DesktopSetup legt sie beim ersten Start von VFS.exe an -->
+            <resource>
+                <directory>config</directory>
+                <includes>
+                    <include>application.properties.example</include>
+                </includes>
+                <targetPath>vfs-config</targetPath>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
