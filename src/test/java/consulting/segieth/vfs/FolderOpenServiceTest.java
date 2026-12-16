@@ -106,4 +106,15 @@ class FolderOpenServiceTest {
         Found found = assertInstanceOf(Found.class, folders.locate(zweitesFotos.toString()));
         assertEquals("Fotos (2)", found.target().getSystem());
     }
+
+    @Test
+    void gleicherOrdnerWirdNurEinmalAufgenommen() throws IOException {
+        Path ordner = Files.createDirectories(tmp.resolve("Anderes").resolve("WildKamera"));
+
+        FileSystem erstes = folders.addFileSystem(ordner);
+        FileSystem zweites = folders.addFileSystem(ordner);
+
+        assertEquals(erstes.getId(), zweites.getId());
+        assertEquals("WildKamera", zweites.getName());
+    }
 }

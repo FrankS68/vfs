@@ -508,6 +508,12 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             FolderOpenService.Result result;
             try {
                 result = folderOpenService.locate(path);
+                if (result instanceof FolderOpenService.Found found) {
+                    // Inhalt jetzt im Hintergrund scannen: sonst scannt expand() in
+                    // showOpenResult unter der Session-Sperre, und die Seite (auch der
+                    // gerade geschlossene Dialog) hängt, bis ein großer Ordner fertig ist.
+                    treeService.getChildren(new VFSNode<>(found.target()));
+                }
             } catch (RuntimeException e) {
                 handle.error(e.getMessage());
                 return;
@@ -563,6 +569,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             openFolder(folder.toString());
         });
         add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        add.setDisableOnClick(true); // ein zweiter Klick würde den Ordner noch mal aufnehmen
         Button cancel = new Button("Abbrechen", e -> dialog.close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         HorizontalLayout buttons = new HorizontalLayout(cancel, add);
