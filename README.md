@@ -174,6 +174,12 @@ Eintrag danach einmal aus und wieder ein.
 Ohne Explorer geht dasselbe über die Adresse `http://localhost:8080/?open=C:\Fotos`
 oder `VFS.exe "C:\Fotos"`.
 
+Ist VFS schon in einem Browser-Tab offen, öffnet sich der Ordner dort: Windows öffnet zwar
+einen neuen Tab (`/uebergabe?open=…`), der gibt den Ordner aber an den zuletzt benutzten
+VFS-Tab weiter und schließt sich wieder. Der VFS-Tab zeigt dann „📂“ im Titel, bis man zu ihm
+wechselt. Ohne offenen VFS-Tab bleibt der neue Tab und zeigt den Ordner selbst. Kann der
+Browser den Tab nicht schließen, steht dort ein Hinweis mit „Lieber hier weiterarbeiten“.
+
 Die EXE nutzt das Spring-Profil `desktop` mit festen Pfaden unter `%USERPROFILE%\.vfs`:
 
 | Was | Pfad |
@@ -212,7 +218,8 @@ Ein offener VFS-Tab lädt sich nach dem Neustart von selbst neu; VFS öffnet dan
 Fenster. Das gilt auch für Beenden über das Symbol im Infobereich und späteres Starten: VFS
 merkt sich beim Beenden, ob noch ein Tab offen war (`.vfs\browser-tab-offen`), und wartet beim
 nächsten Start bis zu 10 Sekunden, ob er sich meldet. Nur sonst öffnet es den Browser.
-„In VFS öffnen“ aus dem Explorer öffnet weiterhin direkt den gewählten Ordner.
+Startet „In VFS öffnen“ VFS neu, bekommt der wieder verbundene Tab den Ordner auf die gleiche
+Weise.
 
 Neuer ist, was eine höhere Build-Nummer hat. Ein selbst gebautes Paket hat Build 0,
 dafür wird also jedes veröffentlichte Paket angeboten. Die Pakete baut der Workflow

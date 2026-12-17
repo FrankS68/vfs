@@ -17,6 +17,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import consulting.segieth.base.ui.TabHandoverView;
+
 /**
  * Start als Desktop-Anwendung (VFS.exe, Spring-Profil {@code desktop}).
  * <ul>
@@ -68,7 +70,7 @@ public class DesktopLauncher {
             return false;
         }
         log.info("VFS läuft bereits auf {} - öffne nur den Browser.", URL);
-        openBrowser(urlFor(args));
+        openBrowser(handoverUrlFor(args));
         return true;
     }
 
@@ -76,14 +78,18 @@ public class DesktopLauncher {
     public void onReady(ApplicationReadyEvent event) {
         log.info("VFS bereit: {} (Beenden über das Symbol im Infobereich)", URL);
         String[] args = event.getArgs();
-        // Mit Ordner (Explorer „In VFS öffnen“) immer dorthin; sonst lädt sich ein
-        // beim Beenden offener Tab von selbst neu und braucht kein zweites Fenster.
-        if (folderArgument(args).isEmpty() && tabs.tabWasOpen()) {
+        // Ein beim Beenden offener Tab lädt sich von selbst neu und braucht kein
+        // zweites Fenster; mit Ordner (Explorer „In VFS öffnen“) bekommt er ihn
+        // über die Übergabeseite.
+        if (tabs.tabWasOpen()) {
+            boolean withFolder = folderArgument(args).isPresent();
             Thread thread = new Thread(() -> {
-                if (tabs.awaitTab(TAB_WAIT)) {
-                    log.info("Offener Browser-Tab hat sich neu verbunden, kein neues Fenster.");
+                if (!tabs.awaitTab(TAB_WAIT)) {
+                    openBrowser(urlFor(args));
+                } else if (withFolder) {
+                    openBrowser(handoverUrlFor(args));
                 } else {
-                    openBrowser(URL);
+                    log.info("Offener Browser-Tab hat sich neu verbunden, kein neues Fenster.");
                 }
             }, "vfs-browser");
             thread.setDaemon(true);
@@ -103,10 +109,25 @@ public class DesktopLauncher {
                 System.getProperty("vfs.launcher"));
     }
 
+    /**
+     * Mit Ordner-Argument die Übergabeseite: Sie reicht den Ordner an einen schon
+     * offenen VFS-Tab weiter und schließt sich ({@code TabHandoverView}); ohne
+     * Ordner wie {@link #urlFor}.
+     */
+    static String handoverUrlFor(String[] args) {
+        return folderArgument(args)
+                .map(folder -> URL + TabHandoverView.ROUTE + "?open=" + encode(folder))
+                .orElse(URL);
+    }
+
+    private static String encode(String folder) {
+        return URLEncoder.encode(folder, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     /** Start-URL: mit Ordner-Argument direkt auf den Ordner, sonst die Startseite. */
     static String urlFor(String[] args) {
         return folderArgument(args)
-                .map(folder -> URL + "?open=" + URLEncoder.encode(folder, StandardCharsets.UTF_8).replace("+", "%20"))
+                .map(folder -> URL + "?open=" + encode(folder))
                 .orElse(URL);
     }
 

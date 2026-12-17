@@ -23,6 +23,8 @@ Erstes Release.
 - **Seite „Änderungen“** mit dieser Liste. Ist ein Update verfügbar, steht dort, was es bringt. (#25)
 - **Neustart im offenen Tab:** Nach einem Update oder Beenden und erneutem Start lädt sich ein noch
   offener VFS-Tab von selbst neu; VFS öffnet kein zweites Fenster. (#26)
+- **„In VFS öffnen“ im vorhandenen Tab:** Ist VFS schon offen, zeigt der bisherige Tab den
+  Ordner und blinkt mit „📂“ im Titel; der von Windows geöffnete Tab schließt sich wieder.
 - **Dateisystem aus VFS entfernen** samt virtuellem Zwilling, mit Rückfrage und Anzahl der
   betroffenen Einträge, Tags und Bewertungen. Die Dateien auf der Platte bleiben. (#22)
 - **Symbol im Infobereich:** VFS.exe läuft ohne Konsolenfenster; über das Symbol VFS öffnen,
