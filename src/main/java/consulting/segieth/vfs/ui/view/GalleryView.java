@@ -1,16 +1,20 @@
 package consulting.segieth.vfs.ui.view;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -39,6 +43,7 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import consulting.segieth.DesktopLauncher;
 import consulting.segieth.vfs.domain.ImageFile;
+import consulting.segieth.vfs.domain.Tag;
 import consulting.segieth.vfs.domain.TagRepository;
 import consulting.segieth.vfs.service.DuplicateService;
 import consulting.segieth.vfs.service.ImageService;
@@ -82,7 +87,14 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
     private List<Long> idsFilter = null;
 
     // Selektion
-    private final Set<ImageFile> selected = new LinkedHashSet<>();
+    /** Ausgewählte Dateien nach ID; auch solche, deren Karte noch nicht geladen ist („Alle auswählen“). */
+    private final Map<Long, ImageFile> selected = new LinkedHashMap<>();
+    /** Checkbox und Karte je geladener Datei, um die Auswahl anzuzeigen. */
+    private final Map<Long, Checkbox> checkboxes = new HashMap<>();
+    private final Map<Long, Div> cards = new HashMap<>();
+    /** Zuletzt angeklickte Karte: Ausgangspunkt für Shift-Klick. */
+    private int anchor = -1;
+    private final Checkbox untaggedOnly = new Checkbox("Nur ohne Tags");
     // Alle bisher geladenen Bilder in Reihenfolge
     private final List<ImageFile> loadedImages = new ArrayList<>();
 
@@ -182,10 +194,21 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         searchField.setWidthFull();
 
         Button searchButton = new Button("Suchen", event -> startSearch());
-        searchButton.addClickShortcut(com.vaadin.flow.component.Key.ENTER);
+        // nur im Suchfeld: sonst löste Enter im Tag-Dialog auch die Suche aus (und leerte die Auswahl)
+        searchButton.addClickShortcut(com.vaadin.flow.component.Key.ENTER).listenOn(searchField);
 
-        HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton);
-        searchBar.setVerticalComponentAlignment(Alignment.END, searchButton);
+        untaggedOnly.getElement().setAttribute("title",
+                "Nur Dateien ohne Tag, auch ohne einen geerbten vom Ordner");
+        untaggedOnly.addValueChangeListener(e -> startSearch());
+
+        Button selectAllBtn = new Button("Alle auswählen", e -> selectAll());
+        selectAllBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        selectAllBtn.getElement().setAttribute("title",
+                "Alle Treffer auswählen, auch die noch nicht geladenen. Einzeln: Strg+Klick, Bereich: Shift+Klick");
+        selectAllBtn.setVisible(canEdit);
+
+        HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton, untaggedOnly, selectAllBtn);
+        searchBar.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         searchBar.setWidthFull();
 
         // Selektions-Aktionsleiste (anfangs versteckt)
@@ -243,6 +266,10 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         hasMore = true;
         selected.clear();
         loadedImages.clear();
+        checkboxes.clear();
+        cards.clear();
+        anchor = -1;
+        untaggedOnly.setVisible(tagFilter == null && idsFilter == null);
         updateSelectionBar();
         imageContainer.removeAll();
         loadNextPage();
@@ -272,11 +299,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 });
                 return;
             }
-            Slice<ImageFile> slice = tagFilter != null
-                    ? service.findByTag(tagFilter, PageRequest.of(page, PAGE_SIZE))
-                    : folder != null
-                    ? service.findByFolder(folder, PageRequest.of(page, PAGE_SIZE))
-                    : service.findImages(query, PageRequest.of(page, PAGE_SIZE));
+            Slice<ImageFile> slice = find(query, folder, PageRequest.of(page, PAGE_SIZE));
             ui.access(() -> {
                 slice.getContent().forEach(image -> {
                     loadedImages.add(image);
@@ -288,6 +311,16 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
             });
         });
         thread.start();
+    }
+
+    /** Treffer zu den aktuellen Filtern (Tag, Ordner oder Suche; wahlweise nur ohne Tags). */
+    private Slice<ImageFile> find(String query, String folder, Pageable pageable) {
+        boolean untagged = untaggedOnly.getValue();
+        if (tagFilter != null) return service.findByTag(tagFilter, pageable);
+        if (folder != null) {
+            return untagged ? service.findUntaggedByFolder(folder, pageable) : service.findByFolder(folder, pageable);
+        }
+        return untagged ? service.findUntaggedImages(query, pageable) : service.findImages(query, pageable);
     }
 
     private Component createImageCard(ImageFile image) {
@@ -304,7 +337,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
 
         // Checkbox oben links — erscheint beim Hover oder wenn bereits selektiert
         Checkbox selectCb = new Checkbox();
-        selectCb.setValue(selected.contains(image));
+        selectCb.setValue(selected.containsKey(image.getId()));
         selectCb.getStyle()
                 .set("position", "absolute")
                 .set("top", "6px")
@@ -313,16 +346,14 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 .set("background", "rgba(255,255,255,0.85)")
                 .set("border-radius", "4px")
                 .set("padding", "2px");
+        checkboxes.put(image.getId(), selectCb);
+        cards.put(image.getId(), card);
+        highlight(card, selectCb.getValue());
         selectCb.addValueChangeListener(e -> {
-            if (e.getValue()) selected.add(image);
-            else selected.remove(image);
+            if (!e.isFromClient()) return;
+            select(image, e.getValue());
+            anchor = loadedImages.indexOf(image);
             updateSelectionBar();
-            // Karte hervorheben
-            if (e.getValue()) {
-                card.getStyle().set("box-shadow", "0 0 0 3px var(--lumo-primary-color)");
-            } else {
-                card.getStyle().remove("box-shadow");
-            }
         });
 
         // Tag-Button oben rechts
@@ -338,8 +369,8 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         tagBtn.addClickListener(e -> {
             e.getSource().getUI().ifPresent(ui -> {
                 AppUserInfo user = currentUser.require();
-                List<consulting.segieth.vfs.domain.FileNode> targets = selected.contains(image) && selected.size() > 1
-                        ? new ArrayList<>(selected)
+                List<consulting.segieth.vfs.domain.FileNode> targets = selected.containsKey(image.getId()) && selected.size() > 1
+                        ? new ArrayList<>(selected.values())
                         : List.of(image);
                 new TagDialog(targets, tagService, user, () -> {}).open();
             });
@@ -357,8 +388,20 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 .set("overflow", "hidden")
                 .set("text-overflow", "ellipsis");
 
-        // Klick auf Bild öffnet Dialog (nicht Checkbox oder Tag-Button)
-        img.getElement().addEventListener("click", e -> showImageDialog(image, getCurrentImages()));
+        // Klick auf Bild öffnet Dialog; Strg/⌘+Klick wählt aus, Shift+Klick einen Bereich
+        img.getElement().addEventListener("click", e -> {
+            boolean shift = e.getEventData().path("event.shiftKey").asBoolean(false);
+            boolean toggle = e.getEventData().path("event.ctrlKey").asBoolean(false) || e.getEventData().path("event.metaKey").asBoolean(false);
+            if (canEdit && shift) {
+                selectRange(image);
+            } else if (canEdit && toggle) {
+                select(image, !selected.containsKey(image.getId()));
+                anchor = loadedImages.indexOf(image);
+                updateSelectionBar();
+            } else {
+                showImageDialog(image, getCurrentImages());
+            }
+        }).addEventData("event.shiftKey").addEventData("event.ctrlKey").addEventData("event.metaKey");
         label.addClickListener(e -> showImageDialog(image, getCurrentImages()));
 
         tagBtn.setVisible(canEdit);
@@ -374,37 +417,71 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 .orElse(false);
     }
 
+    /** Auswahl einer Datei setzen und an Checkbox und Karte zeigen. */
+    private void select(ImageFile image, boolean on) {
+        if (on) selected.put(image.getId(), image);
+        else selected.remove(image.getId());
+        Checkbox cb = checkboxes.get(image.getId());
+        if (cb != null && cb.getValue() != on) cb.setValue(on);
+        Div card = cards.get(image.getId());
+        if (card != null) highlight(card, on);
+    }
+
+    private static void highlight(Div card, boolean on) {
+        if (on) card.getStyle().set("box-shadow", "0 0 0 3px var(--lumo-primary-color)");
+        else card.getStyle().remove("box-shadow");
+    }
+
+    /** Shift+Klick: alles zwischen der zuletzt angeklickten Karte und dieser auswählen. */
+    private void selectRange(ImageFile image) {
+        int to = loadedImages.indexOf(image);
+        if (to < 0) return;
+        int from = anchor < 0 ? to : anchor;
+        for (int i = Math.min(from, to); i <= Math.max(from, to); i++) {
+            select(loadedImages.get(i), true);
+        }
+        anchor = to;
+        updateSelectionBar();
+    }
+
+    /** Alle Treffer der aktuellen Filter auswählen, auch die noch nicht geladenen. */
+    private void selectAll() {
+        List<ImageFile> all;
+        if (idsFilter != null) {
+            all = loadedImages;
+        } else {
+            all = find(currentQuery, folderFilter, Pageable.unpaged()).getContent();
+        }
+        all.forEach(image -> select(image, true));
+        updateSelectionBar();
+    }
+
     private void updateSelectionBar() {
         selectionBar.setVisible(!selected.isEmpty());
         selectionLabel.setText(selected.size() + " ausgewählt");
     }
 
     private void clearSelection() {
-        selected.clear();
+        new ArrayList<>(selected.values()).forEach(image -> select(image, false));
+        anchor = -1;
         updateSelectionBar();
-        // Alle Checkboxen zurücksetzen — einfachste Lösung: neu laden
-        imageContainer.removeAll();
-        currentPage = 0;
-        hasMore = true;
-        loadNextPage();
     }
 
     private void tagSelected() {
         if (selected.isEmpty()) return;
         AppUserInfo user = currentUser.require();
-        List<consulting.segieth.vfs.domain.FileNode> nodes = new ArrayList<>(selected);
-        new TagDialog(nodes, tagService, user, () ->
-            Notification.show(selected.size() + " Dateien getaggt.",
-                    2000, Notification.Position.BOTTOM_START)
-                    .addThemeVariants(NotificationVariant.LUMO_SUCCESS))
-            .open();
+        List<consulting.segieth.vfs.domain.FileNode> nodes = new ArrayList<>(selected.values());
+        new TagDialog(nodes, tagService, user, () -> {
+            // „Nur ohne Tags“: getaggte Dateien fallen aus der Liste
+            if (untaggedOnly.getValue()) startSearch();
+        }).open();
     }
 
     private void moveSelected() {
         if (selected.isEmpty()) return;
         new TreePickerDialog(treeService, targetDir -> {
             int success = 0, failed = 0;
-            for (ImageFile img : selected) {
+            for (ImageFile img : selected.values()) {
                 try {
                     moveService.move(img, targetDir);
                     success++;
@@ -413,12 +490,33 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                     System.err.println("Verschieben fehlgeschlagen: " + ex.getMessage());
                 }
             }
-            clearSelection();
+            startSearch();
             String msg = success + " Dateien verschoben nach " + targetDir.getName();
             if (failed > 0) msg += ", " + failed + " fehlgeschlagen";
             Notification n = Notification.show(msg, 3000, Notification.Position.BOTTOM_START);
             n.addThemeVariants(failed > 0 ? NotificationVariant.LUMO_WARNING : NotificationVariant.LUMO_SUCCESS);
         }).open();
+    }
+
+    /** Taste 1–9: den Schnell-Tag an der Datei setzen oder wieder entfernen. */
+    private void toggleQuickTag(ImageFile file, List<Tag> quick, int key, Runnable refresh) {
+        if (key > quick.size()) return;
+        Tag tag = quick.get(key - 1);
+        boolean has = tagService.getTagsForNode(file).stream().anyMatch(t -> t.getId().equals(tag.getId()));
+        if (has) tagService.removeTagFromAll(List.of(file), tag);
+        else tagService.addTagToAll(List.of(file), tag);
+        refresh.run();
+    }
+
+    private static Span tagChip(String text, boolean own) {
+        Span chip = new Span(text);
+        chip.getStyle()
+                .set("background", own ? "var(--lumo-primary-color-10pct)" : "var(--lumo-contrast-10pct)")
+                .set("color", own ? "var(--lumo-primary-text-color)" : "var(--lumo-body-text-color)")
+                .set("padding", "2px 8px")
+                .set("border-radius", "12px")
+                .set("font-size", "0.8em");
+        return chip;
     }
 
     private List<ImageFile> getCurrentImages() {
@@ -464,11 +562,12 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
 
         Button prevBtn = new Button(new Icon(VaadinIcon.ARROW_LEFT));
         prevBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        prevBtn.addClickShortcut(com.vaadin.flow.component.Key.ARROW_LEFT);
+        // Kürzel nur im Bilddialog, nicht beim Tippen im Tag-Dialog darüber
+        prevBtn.addClickShortcut(com.vaadin.flow.component.Key.ARROW_LEFT).listenOn(dialog);
 
         Button nextBtn = new Button(new Icon(VaadinIcon.ARROW_RIGHT));
         nextBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        nextBtn.addClickShortcut(com.vaadin.flow.component.Key.ARROW_RIGHT);
+        nextBtn.addClickShortcut(com.vaadin.flow.component.Key.ARROW_RIGHT).listenOn(dialog);
 
         HorizontalLayout header = new HorizontalLayout(prevBtn, titleSpan, counterSpan, nextBtn, closeBtn);
         header.setWidthFull();
@@ -479,12 +578,74 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         imgWrapper.setWidthFull();
         imgWrapper.getStyle().set("text-align", "center");
 
-        VerticalLayout content = new VerticalLayout(header, imgWrapper, pathInfo, tagRow);
+        HorizontalLayout quickRow = new HorizontalLayout();
+        quickRow.setDefaultVerticalComponentAlignment(Alignment.CENTER);
+        quickRow.getStyle().set("flex-wrap", "wrap").set("gap", "6px");
+
+        VerticalLayout content = new VerticalLayout(header, imgWrapper, pathInfo, tagRow, quickRow);
         content.setSizeFull();
         content.setPadding(false);
         content.setSpacing(false);
         content.expand(imgWrapper);
         dialog.add(content);
+
+        // Tags der Datei, geerbte vom Ordner und die Schnell-Tags auf 1–9
+        @SuppressWarnings("unchecked")
+        List<Tag>[] quick = new List[] { List.of() };
+        Runnable[] showTags = new Runnable[1];
+        showTags[0] = () -> {
+            ImageFile current = images.get(currentIdx[0]);
+            AppUserInfo user = currentUser.get().orElse(null);
+            List<Tag> own = tagService.getVisibleTagsForNode(current, user);
+            tagRow.removeAll();
+            own.forEach(tag -> tagRow.add(tagChip(tag.getFullPath(), true)));
+            tagService.getInheritedTags(current, user).forEach(tag -> {
+                Span chip = tagChip(tag.getFullPath() + " (Ordner)", false);
+                chip.getElement().setAttribute("title", "Vom Ordner geerbt");
+                tagRow.add(chip);
+            });
+            quickRow.removeAll();
+            if (!canEdit || user == null) return;
+            Button editTagsBtn = new Button("🏷 Tags bearbeiten", ev ->
+                new TagDialog(List.<consulting.segieth.vfs.domain.FileNode>of(current), tagService, user, showTags[0]).open());
+            editTagsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            tagRow.add(editTagsBtn);
+
+            quick[0] = RecentTags.current().from(tagService.getAllTags(user));
+            if (quick[0].isEmpty()) {
+                Span hint = new Span("Tasten 1–9 belegen sich mit den zuletzt vergebenen Tags.");
+                hint.getStyle().set("font-size", "0.8em").set("color", "var(--lumo-secondary-text-color)");
+                quickRow.add(hint);
+                return;
+            }
+            Span keysLabel = new Span("Tasten:");
+            keysLabel.getStyle().set("font-size", "0.8em").set("color", "var(--lumo-secondary-text-color)");
+            quickRow.add(keysLabel);
+            for (int i = 0; i < quick[0].size(); i++) {
+                Tag tag = quick[0].get(i);
+                boolean on = own.stream().anyMatch(t -> t.getId().equals(tag.getId()));
+                int key = i + 1;
+                Button b = new Button(key + "  " + tag.getFullPath(), ev -> toggleQuickTag(images.get(currentIdx[0]), quick[0], key, showTags[0]));
+                b.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                if (on) b.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+                b.getElement().setAttribute("title", (on ? "Taste " + key + ": entfernen" : "Taste " + key + ": zuweisen"));
+                quickRow.add(b);
+            }
+        };
+        if (canEdit) {
+            Key[] digits = { Key.DIGIT_1, Key.DIGIT_2, Key.DIGIT_3, Key.DIGIT_4, Key.DIGIT_5,
+                    Key.DIGIT_6, Key.DIGIT_7, Key.DIGIT_8, Key.DIGIT_9 };
+            Key[] numpad = { Key.NUMPAD_1, Key.NUMPAD_2, Key.NUMPAD_3, Key.NUMPAD_4, Key.NUMPAD_5,
+                    Key.NUMPAD_6, Key.NUMPAD_7, Key.NUMPAD_8, Key.NUMPAD_9 };
+            for (int i = 0; i < 9; i++) {
+                int key = i + 1;
+                for (Key k : new Key[] { digits[i], numpad[i] }) {
+                    Shortcuts.addShortcutListener(dialog,
+                            () -> toggleQuickTag(images.get(currentIdx[0]), quick[0], key, showTags[0]), k)
+                            .listenOn(dialog);
+                }
+            }
+        }
 
         // Bild laden
         Runnable loadImage = () -> {
@@ -526,24 +687,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 t.start();
             }
 
-            // Tags
-            tagRow.removeAll();
-            AppUserInfo user = currentUser.get().orElse(null);
-            tagService.getVisibleTagsForNode(current, user).forEach(tag -> {
-                Span chip = new Span(tag.getFullPath());
-                chip.getStyle()
-                        .set("background", "var(--lumo-primary-color-10pct)")
-                        .set("color", "var(--lumo-primary-text-color)")
-                        .set("padding", "2px 8px")
-                        .set("border-radius", "12px")
-                        .set("font-size", "0.8em");
-                tagRow.add(chip);
-            });
-            ImageFile finalCurrent = current;
-            Button editTagsBtn = new Button("🏷 Tags bearbeiten", ev ->
-                new TagDialog(List.<consulting.segieth.vfs.domain.FileNode>of(finalCurrent), tagService, user, () -> {}).open());
-            editTagsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
-            if (canEdit) tagRow.add(editTagsBtn);
+            showTags[0].run();
 
             // Navigation zu nächster Seite wenn am Ende
             if (currentIdx[0] == images.size() - 1 && hasMore) {
