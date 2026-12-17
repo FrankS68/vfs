@@ -49,5 +49,8 @@ class DesktopLauncherTest {
         assertEquals("http://localhost:8080/", DesktopLauncher.urlFor(new String[0]));
         assertEquals("http://localhost:8080/?open=C%3A%5CFotos%5CUrlaub%202024",
                 DesktopLauncher.urlFor(new String[] { "C:\\Fotos\\Urlaub 2024" }));
+        assertEquals("http://localhost:8080/uebergabe?open=C%3A%5CFotos%5CUrlaub%202024",
+                DesktopLauncher.handoverUrlFor(new String[] { "C:\\Fotos\\Urlaub 2024" }));
+        assertEquals("http://localhost:8080/", DesktopLauncher.handoverUrlFor(new String[0]));
     }
 }

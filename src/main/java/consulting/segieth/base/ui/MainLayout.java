@@ -1,5 +1,7 @@
 package consulting.segieth.base.ui;
 
+import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.applayout.AppLayout;
@@ -21,6 +23,7 @@ import com.vaadin.flow.component.sidenav.SideNavItem;
 import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
 import com.vaadin.flow.theme.lumo.LumoUtility;
@@ -31,6 +34,7 @@ import com.vaadin.flow.router.RouterLink;
 import consulting.segieth.ExplorerIntegration;
 import consulting.segieth.changelog.ChangelogView;
 import consulting.segieth.update.UpdatePanel;
+import consulting.segieth.vfs.ui.view.FileSystemTreeView;
 import consulting.segieth.update.UpdateService;
 import de.witchcafe.auth.CurrentUser;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
@@ -64,6 +68,59 @@ public final class MainLayout extends AppLayout {
         }
         addToDrawer(changelog);
         addToNavbar(createNavbar());
+    }
+
+    /**
+     * Jeder VFS-Tab meldet sich auf dem BroadcastChannel der {@link TabHandoverView}:
+     * Fragt ein neuer Tab „wer ist da?“, antwortet er mit dem Zeitpunkt seiner
+     * letzten Benutzung; wird er ausgewählt, öffnet er den Ordner und blinkt im
+     * Tab-Titel, bis man zu ihm wechselt.
+     */
+    @Override
+    protected void onAttach(AttachEvent attachEvent) {
+        super.onAttach(attachEvent);
+        getElement().executeJs("""
+                const layout = this;
+                window.__vfsOpenFolder = folder => layout.$server.openFromOtherTab(folder);
+                if (window.__vfsTabs || !('BroadcastChannel' in window)) return;
+                window.__vfsTabs = true;
+                const tab = Math.random().toString(36).slice(2);
+                let lastActive = document.hasFocus() ? Date.now() : 1;
+                const mark = () => { lastActive = Date.now(); };
+                window.addEventListener('focus', mark);
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) mark(); });
+                document.addEventListener('pointerdown', mark, true);
+                const ch = new BroadcastChannel($0);
+                ch.onmessage = e => {
+                  const m = e.data || {};
+                  if (m.type === 'who') {
+                    ch.postMessage({ type: 'here', request: m.request, tab, lastActive });
+                  } else if (m.type === 'open' && m.tab === tab) {
+                    window.__vfsOpenFolder(m.folder || '');
+                    // im Tab-Titel bemerkbar machen, bis man herwechselt
+                    let n = 0;
+                    const blink = setInterval(() => {
+                      const base = document.title.replace(/^📂 /, '');
+                      document.title = (n++ % 2 === 0) ? '📂 ' + base : base;
+                      if ((n > 1 && !document.hidden && document.hasFocus()) || n > 60) {
+                        clearInterval(blink);
+                        document.title = '📂 ' + base;
+                        setTimeout(() => { document.title = document.title.replace(/^📂 /, ''); }, 3000);
+                      }
+                    }, 800);
+                  }
+                };
+                """, TabHandoverView.CHANNEL);
+    }
+
+    /** Ordner, den ein neuer Tab (Explorer „In VFS öffnen“) hierher übergeben hat. */
+    @ClientCallable
+    private void openFromOtherTab(String folder) {
+        if (folder == null || folder.isBlank()) {
+            return;
+        }
+        UI.getCurrent().navigate(FileSystemTreeView.class,
+                QueryParameters.of(FileSystemTreeView.OPEN_PARAM, folder));
     }
 
     /** Schalter für „In VFS öffnen“ im Kontextmenü des Windows-Explorers. */
