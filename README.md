@@ -204,7 +204,7 @@ Unten im Seitenmenü stehen die laufende Version und der Update-Kanal:
 
 | Kanal | Woher |
 |---|---|
-| Release | freigegebene Versionen: GitHub-Release zu einem Tag `vX.Y.Z` |
+| Release | freigegebene Versionen: GitHub-Release `vX.Y.Z` |
 | Snapshot | zusätzlich jeder Stand von `main`: Vorab-Release `snapshot` |
 
 VFS sucht beim Start nach einer neueren Version im gewählten Kanal, sonst über
@@ -227,8 +227,9 @@ dafür wird also jedes veröffentlichte Paket angeboten. Die Pakete baut der Wor
 
 | Auslöser | Ergebnis |
 |---|---|
-| Tag `vX.Y.Z` (z.B. über „Draft a new release“ auf GitHub) | Release `vX.Y.Z` |
-| Merge auf `main` | Vorab-Release `snapshot`, ersetzt das vorige |
+| Merge auf `main`, der in `CHANGELOG.md` einen neuen Abschnitt `## X.Y.Z – …` bringt (oberster Versionsabschnitt, noch ohne Tag) | Release `vX.Y.Z`; der Workflow legt den Tag selbst an |
+| jeder andere Merge auf `main` | Vorab-Release `snapshot`, ersetzt das vorige |
+| Tag `vX.Y.Z` von Hand (z.B. „Draft a new release“ auf GitHub) | Release `vX.Y.Z` |
 | Pull Request | nur Bauen und Testen; die ZIPs hängen 7 Tage am Lauf |
 
 ### Änderungen
@@ -239,11 +240,14 @@ Windows-App ein Update an, lädt die Seite die Änderungsliste dieses Updates un
 was dazukommt.
 
 Der Workflow hängt `CHANGELOG.md` an jedes Release und nimmt den passenden Abschnitt als
-Release-Text: beim Tag `vX.Y.Z` den Abschnitt `## X.Y.Z – …`, beim Snapshot „Unveröffentlicht“.
+Release-Text: beim Release den Abschnitt `## X.Y.Z – …`, beim Snapshot „Unveröffentlicht“.
 
 - Jeder Pull Request trägt seine Änderung unter `## Unveröffentlicht` ein.
-- Vor dem Tag wird daraus `## X.Y.Z – JJJJ-MM-TT`, darüber ein neues, leeres „Unveröffentlicht“.
-- Fehlt der Abschnitt zur Version, erzeugt GitHub den Text aus den Pull Requests.
+- **Release:** ein Pull Request, der „Unveröffentlicht“ in `## X.Y.Z – JJJJ-MM-TT` umbenennt und
+  darüber ein neues, leeres „Unveröffentlicht“ setzt. Sein Merge baut das Release `vX.Y.Z`;
+  der Lauf des Pull Requests kündigt das schon an („Nach dem Merge entsteht Release …“).
+- Fehlt bei einem Tag von Hand der Abschnitt zur Version, erzeugt GitHub den Text aus den
+  Pull Requests.
 
 witch-auth kommt dabei aus GitHub Packages. Reicht das automatische Token des
 Workflows dafür nicht, ein Token mit `read:packages` als Repository-Secret

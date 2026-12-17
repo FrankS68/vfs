@@ -4,9 +4,9 @@ Was sich von Version zu Version an VFS ändert. VFS zeigt diese Datei auf der Se
 „Änderungen“ an, und der Build nimmt den Abschnitt einer Version als Text für das
 GitHub-Release.
 
-Neue Einträge kommen mit jedem Pull Request unter „Unveröffentlicht“. Vor dem Tag
-`vX.Y.Z` wird daraus `## X.Y.Z – JJJJ-MM-TT`, darüber ein neues, leeres
-„Unveröffentlicht“.
+Neue Einträge kommen mit jedem Pull Request unter „Unveröffentlicht“. Für ein Release
+wird daraus `## X.Y.Z – JJJJ-MM-TT`, darüber ein neues, leeres „Unveröffentlicht“; der
+Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 

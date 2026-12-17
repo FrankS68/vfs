@@ -2,7 +2,9 @@
 # veröffentlicht es als GitHub-Release, aus dem VFS seine Updates holt:
 #
 #   Tag vX.Y.Z      -> Release vX.Y.Z           (Update-Kanal "Release")
-#   Push auf main   -> Vorab-Release "snapshot" (Update-Kanal "Snapshot"), ersetzt das vorige
+#   Push auf main   -> Vorab-Release "snapshot" (Update-Kanal "Snapshot"), ersetzt das vorige;
+#                      steht in CHANGELOG.md oben ein Abschnitt "## X.Y.Z – ..." ohne Tag,
+#                      stattdessen Release vX.Y.Z samt Tag (Release per Merge)
 #   Pull Request    -> nur bauen und testen, ZIPs als Artefakt des Laufs, nichts veröffentlichen
 #
 # witch-auth kommt aus GitHub Packages. Reicht das GITHUB_TOKEN dafür nicht, ein
@@ -58,6 +60,27 @@ jobs:
             VERSION="1.0.$GITHUB_RUN_NUMBER"
             CHANNEL=snapshot
             TAG=snapshot
+            # Release per Merge: oberster Versionsabschnitt in CHANGELOG.md, den es
+            # noch nicht als Tag gibt (z.B. "## 1.1.0 – 2027-01-10")
+            NEU=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | cut -c4- || true)
+            if [ -n "$NEU" ]; then
+              set +e
+              git ls-remote --exit-code --tags origin "refs/tags/v$NEU" >/dev/null
+              STAND=$?
+              set -e
+              if [ "$STAND" -eq 2 ]; then
+                if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+                  VERSION="$NEU"
+                  CHANNEL=release
+                  TAG="v$NEU"
+                else
+                  echo "::notice::Nach dem Merge entsteht Release v$NEU (Abschnitt in CHANGELOG.md, noch kein Tag)"
+                fi
+              elif [ "$STAND" -ne 0 ]; then
+                echo "::error::Tags nicht abfragbar (git ls-remote: $STAND)"
+                exit 1
+              fi
+            fi
           fi
           {
             echo "VFS_VERSION=$VERSION"
@@ -160,7 +183,8 @@ jobs:
                 gh release edit "$VFS_TAG" --notes-file release-notes.md
               fi
             else
-              gh release create "$VFS_TAG" --title "VFS $VFS_VERSION" "${NOTES[@]}" --verify-tag
+              # legt beim Release per Merge auch den Tag an (auf genau diesem Commit)
+              gh release create "$VFS_TAG" --title "VFS $VFS_VERSION" "${NOTES[@]}" --target "$GITHUB_SHA"
             fi
             gh release upload "$VFS_TAG" "${FILES[@]}" --clobber
           else
