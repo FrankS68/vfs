@@ -5,6 +5,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
@@ -23,7 +24,8 @@ import org.springframework.stereotype.Component;
  * den Browser darauf und beendet sich ({@link #handOverToRunningInstance}).</li>
  * <li>Nach dem Spring-Start: Browser auf {@value #URL} öffnen. Vaadins
  * {@code vaadin.launch-browser} wirkt nur im Entwicklungsmodus, nicht im
- * gepackten JAR.</li>
+ * gepackten JAR. War beim letzten Beenden noch ein VFS-Tab offen, lädt der sich
+ * von selbst neu; dann kein zweites Fenster ({@link BrowserTabs}).</li>
  * </ul>
  * Ein Ordner als Argument ({@code VFS.exe "C:\Fotos"}, so ruft es „In VFS öffnen“
  * im Explorer auf, siehe {@link ExplorerIntegration}) öffnet den Browser direkt
@@ -41,6 +43,15 @@ public class DesktopLauncher {
     static final String URL = "http://localhost:" + PORT + "/";
 
     private static final Logger log = LoggerFactory.getLogger(DesktopLauncher.class);
+
+    /** So lange wartet ein Start, ob sich ein noch offener Tab zurückmeldet. */
+    static final Duration TAB_WAIT = Duration.ofSeconds(10);
+
+    private final BrowserTabs tabs;
+
+    public DesktopLauncher(BrowserTabs tabs) {
+        this.tabs = tabs;
+    }
 
     /**
      * Prüft vor dem Spring-Start, ob schon eine VFS-Instanz läuft.
@@ -64,7 +75,22 @@ public class DesktopLauncher {
     @EventListener(ApplicationReadyEvent.class)
     public void onReady(ApplicationReadyEvent event) {
         log.info("VFS bereit: {} (Beenden über das Symbol im Infobereich)", URL);
-        openBrowser(urlFor(event.getArgs()));
+        String[] args = event.getArgs();
+        // Mit Ordner (Explorer „In VFS öffnen“) immer dorthin; sonst lädt sich ein
+        // beim Beenden offener Tab von selbst neu und braucht kein zweites Fenster.
+        if (folderArgument(args).isEmpty() && tabs.tabWasOpen()) {
+            Thread thread = new Thread(() -> {
+                if (tabs.awaitTab(TAB_WAIT)) {
+                    log.info("Offener Browser-Tab hat sich neu verbunden, kein neues Fenster.");
+                } else {
+                    openBrowser(URL);
+                }
+            }, "vfs-browser");
+            thread.setDaemon(true);
+            thread.start();
+            return;
+        }
+        openBrowser(urlFor(args));
     }
 
     /**
