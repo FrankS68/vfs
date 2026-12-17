@@ -1,0 +1,49 @@
+# Änderungen
+
+Was sich von Version zu Version an VFS ändert. VFS zeigt diese Datei auf der Seite
+„Änderungen“ an, und der Build nimmt den Abschnitt einer Version als Text für das
+GitHub-Release.
+
+Neue Einträge kommen mit jedem Pull Request unter „Unveröffentlicht“. Vor dem Tag
+`vX.Y.Z` wird daraus `## X.Y.Z – JJJJ-MM-TT`, darüber ein neues, leeres
+„Unveröffentlicht“.
+
+## Unveröffentlicht
+
+## 1.0.0 – 2026-12-17
+
+Erstes Release.
+
+### Neu
+
+- **Videos und Musik:** Der Scan erkennt mp4, mov, webm, mp3, m4a und weitere Formate.
+  Die Galerie zeigt bei Videos das erste Bild mit ▶ und spielt im Dialog ab, mit Spulen.
+  Taggen und Bewerten wie bei Bildern; Formate, die der Browser nicht kann, öffnet die
+  Windows-App im Standardprogramm. (#24)
+- **Seite „Änderungen“** mit dieser Liste. Ist ein Update verfügbar, steht dort, was es bringt.
+- **Dateisystem aus VFS entfernen** samt virtuellem Zwilling, mit Rückfrage und Anzahl der
+  betroffenen Einträge, Tags und Bewertungen. Die Dateien auf der Platte bleiben. (#22)
+- **Symbol im Infobereich:** VFS.exe läuft ohne Konsolenfenster; über das Symbol VFS öffnen,
+  das Log ansehen oder beenden. (#21)
+- **Ersteinrichtung:** VFS.exe legt beim ersten Start `%USERPROFILE%\.vfs` an und bringt einen
+  Google-Login mit. (#19)
+- **Updates aus GitHub-Releases:** Kanal Release oder Snapshot wählbar, Einspielen per Neustart. (#18)
+- **„In VFS öffnen“** im Kontextmenü des Windows-Explorers. (#15)
+- **Windows-Paket als ZIP:** mit eigener Java-Laufzeit (VFS.exe) oder für installiertes Java
+  (VFS-java.cmd). (#12, #13)
+
+### Geändert
+
+- Der Galerie-Knopf erscheint direkt nach dem Scan eines Ordners mit Bildern. (#23)
+- „In VFS öffnen“: Der Dialog schließt sofort, gescannt wird im Hintergrund. Derselbe Ordner
+  wird nur einmal aufgenommen. (#20)
+- Der Baum zeigt nur die direkten Kinder eines Ordners. (#14)
+- Die Image List lädt seitenweise. (#8)
+- Lizenz: Apache 2.0. (#5)
+
+### Behoben
+
+- Scan in FileSystemService. (#9)
+- Docker-Build. (#6)
+- Build mit Desktop-Profil; jpackage wird auch in JAVA_HOME gefunden. (#1, #16)
+- VFS-java.cmd mit JAVA_HOME, das auf `\` endet. (#17)

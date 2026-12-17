@@ -218,6 +218,20 @@ dafür wird also jedes veröffentlichte Paket angeboten. Die Pakete baut der Wor
 | Merge auf `main` | Vorab-Release `snapshot`, ersetzt das vorige |
 | Pull Request | nur Bauen und Testen; die ZIPs hängen 7 Tage am Lauf |
 
+### Änderungen
+
+Was jede Version bringt, steht in [`CHANGELOG.md`](CHANGELOG.md). VFS zeigt die Datei auf der
+Seite „Änderungen“ (Link unten im Seitenmenü) und markiert die laufende Version. Bietet die
+Windows-App ein Update an, lädt die Seite die Änderungsliste dieses Updates und zeigt oben,
+was dazukommt.
+
+Der Workflow hängt `CHANGELOG.md` an jedes Release und nimmt den passenden Abschnitt als
+Release-Text: beim Tag `vX.Y.Z` den Abschnitt `## X.Y.Z – …`, beim Snapshot „Unveröffentlicht“.
+
+- Jeder Pull Request trägt seine Änderung unter `## Unveröffentlicht` ein.
+- Vor dem Tag wird daraus `## X.Y.Z – JJJJ-MM-TT`, darüber ein neues, leeres „Unveröffentlicht“.
+- Fehlt der Abschnitt zur Version, erzeugt GitHub den Text aus den Pull Requests.
+
 witch-auth kommt dabei aus GitHub Packages. Reicht das automatische Token des
 Workflows dafür nicht, ein Token mit `read:packages` als Repository-Secret
 `WITCH_AUTH_TOKEN` hinterlegen.

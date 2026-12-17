@@ -119,6 +119,31 @@ jobs:
             target/dist/vfs-update.json
           retention-days: 7
 
+      - name: Release-Text aus CHANGELOG.md
+        shell: bash
+        run: |
+          # Abschnitt "## <Überschrift>" bis zum nächsten "## " (ohne die Überschrift)
+          section() {
+            awk -v h="## $1" '/^## / { if (p) exit; p = ($0 == h || index($0, h " ") == 1); next } p' CHANGELOG.md
+          }
+          cp CHANGELOG.md target/dist/
+          if [ "$VFS_CHANNEL" = release ]; then
+            section "$VFS_VERSION" > target/dist/release-notes.md
+            if [ -z "$(tr -d '[:space:]' < target/dist/release-notes.md)" ]; then
+              echo "::warning::CHANGELOG.md hat keinen Abschnitt \"## $VFS_VERSION\"; GitHub erzeugt den Text"
+              rm target/dist/release-notes.md
+            fi
+          else
+            {
+              echo "Automatisch gebaut aus main ($GITHUB_SHA). Wird beim nächsten Merge ersetzt."
+              echo
+              echo "## Seit dem letzten Release"
+              echo
+              NEU="$(section "Unveröffentlicht")"
+              if [ -n "$(echo "$NEU" | tr -d '[:space:]')" ]; then echo "$NEU"; else echo "Noch keine Einträge."; fi
+            } > target/dist/release-notes.md
+          fi
+
       - name: Veröffentlichen
         if: github.event_name == 'push'
         shell: bash
@@ -126,15 +151,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          FILES=("VFS-$VFS_VERSION-windows.zip" "VFS-$VFS_VERSION-windows-ohne-java.zip" vfs-update.json)
+          FILES=("VFS-$VFS_VERSION-windows.zip" "VFS-$VFS_VERSION-windows-ohne-java.zip" vfs-update.json CHANGELOG.md)
           if [ "$VFS_CHANNEL" = release ]; then
-            # Release evtl. schon in der GitHub-Oberfläche angelegt: dann nur Dateien anhängen
-            gh release view "$VFS_TAG" >/dev/null 2>&1 \
-              || gh release create "$VFS_TAG" --title "VFS $VFS_VERSION" --generate-notes --verify-tag
+            if [ -f release-notes.md ]; then NOTES=(--notes-file release-notes.md); else NOTES=(--generate-notes); fi
+            if gh release view "$VFS_TAG" >/dev/null 2>&1; then
+              # in der GitHub-Oberfläche angelegt: Text nur setzen, wenn dort keiner steht
+              if [ -f release-notes.md ] && [ -z "$(gh release view "$VFS_TAG" --json body -q .body | tr -d '[:space:]')" ]; then
+                gh release edit "$VFS_TAG" --notes-file release-notes.md
+              fi
+            else
+              gh release create "$VFS_TAG" --title "VFS $VFS_VERSION" "${NOTES[@]}" --verify-tag
+            fi
             gh release upload "$VFS_TAG" "${FILES[@]}" --clobber
           else
             gh release delete snapshot --cleanup-tag --yes || true
             gh release create snapshot "${FILES[@]}" --prerelease --target "$GITHUB_SHA" \
               --title "Snapshot #$GITHUB_RUN_NUMBER" \
-              --notes "Automatisch gebaut aus main ($GITHUB_SHA). Wird beim nächsten Merge ersetzt."
+              --notes-file release-notes.md
           fi

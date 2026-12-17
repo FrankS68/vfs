@@ -42,6 +42,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import consulting.segieth.DesktopLauncher;
+import consulting.segieth.changelog.Changelog;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -163,7 +164,7 @@ public class UpdateService {
         this.http = http;
     }
 
-    static Installed installed(BuildProperties build) {
+    public static Installed installed(BuildProperties build) {
         if (build == null) {
             return new Installed("unbekannt", 0, "local", "unbekannt");
         }
@@ -286,6 +287,31 @@ public class UpdateService {
             throw new IOException("HTTP " + response.statusCode() + " für " + url);
         }
         return Optional.of(json.readValue(response.body(), UpdateInfo.class).validated());
+    }
+
+    /**
+     * Die Änderungsliste ({@code CHANGELOG.md}) am Release des angebotenen Updates,
+     * damit die Seite „Änderungen“ vor dem Laden zeigt, was es bringt.
+     *
+     * @return leer, wenn das Release keine hat oder GitHub nicht erreichbar ist
+     */
+    public Optional<String> changelogFor(UpdateInfo offer) {
+        String url = baseUrl + "/download/" + offer.tag() + "/" + Changelog.FILE;
+        try {
+            HttpResponse<String> response = http.send(
+                    HttpRequest.newBuilder(URI.create(url))
+                            .timeout(Duration.ofSeconds(30))
+                            .header("User-Agent", "VFS-Updater")
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return response.statusCode() == 200 ? Optional.of(response.body()) : Optional.empty();
+        } catch (IOException | RuntimeException e) {
+            log.info("Änderungsliste für {} nicht geladen: {}", offer.label(), e.toString());
+            return Optional.empty();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        }
     }
 
     private static HttpRequest request(String url) {

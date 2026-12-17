@@ -120,6 +120,13 @@
                 </includes>
                 <targetPath>vfs-config</targetPath>
             </resource>
+            <!-- Änderungsliste für die Seite „Änderungen“ (ChangelogView) -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <includes>
+                    <include>CHANGELOG.md</include>
+                </includes>
+            </resource>
         </resources>
         <plugins>
             <plugin>
