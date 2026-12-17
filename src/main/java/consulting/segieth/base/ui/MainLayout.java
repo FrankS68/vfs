@@ -26,7 +26,10 @@ import com.vaadin.flow.server.menu.MenuEntry;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 import org.springframework.beans.factory.ObjectProvider;
 
+import com.vaadin.flow.router.RouterLink;
+
 import consulting.segieth.ExplorerIntegration;
+import consulting.segieth.changelog.ChangelogView;
 import consulting.segieth.update.UpdatePanel;
 import consulting.segieth.update.UpdateService;
 import de.witchcafe.auth.CurrentUser;
@@ -54,6 +57,12 @@ public final class MainLayout extends AppLayout {
                 addToDrawer(new UpdatePanel(updates));
             }
         });
+        RouterLink changelog = createChangelogLink();
+        if (explorerIntegration.getIfAvailable() == null || !explorerIntegration.getIfAvailable().isAvailable()) {
+            // sonst schiebt schon der Explorer-Schalter alles Weitere nach unten
+            changelog.getStyle().set("margin-top", "auto");
+        }
+        addToDrawer(changelog);
         addToNavbar(createNavbar());
     }
 
@@ -82,6 +91,15 @@ public final class MainLayout extends AppLayout {
         });
         toggle.getStyle().set("padding", "var(--lumo-space-m)").set("margin-top", "auto");
         return toggle;
+    }
+
+    /** Klein unten im Menü: Änderungen je Version (ChangelogView). */
+    private RouterLink createChangelogLink() {
+        RouterLink link = new RouterLink("Änderungen", ChangelogView.class);
+        link.getStyle()
+                .set("font-size", "var(--lumo-font-size-s)")
+                .set("padding", "var(--lumo-space-s) var(--lumo-space-m) var(--lumo-space-m)");
+        return link;
     }
 
     private Component createNavbar() {

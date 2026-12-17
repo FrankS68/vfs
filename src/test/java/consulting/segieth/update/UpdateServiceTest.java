@@ -110,6 +110,18 @@ class UpdateServiceTest {
     }
 
     @Test
+    void aenderungslisteDesAngebotenenUpdates() throws Exception {
+        veroeffentliche("v1.2.0", "1.2.0", 10, "release", "/releases/latest/download/");
+        UpdateService service = service(5);
+        var offer = service.check().offer();
+        assertTrue(service.changelogFor(offer).isEmpty(), "Release ohne CHANGELOG.md");
+
+        files.put("/releases/download/v1.2.0/CHANGELOG.md",
+                "## 1.2.0 – 2026-12-20\n\n- Änderungen\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("## 1.2.0 – 2026-12-20\n\n- Änderungen\n", service.changelogFor(offer).orElseThrow());
+    }
+
+    @Test
     void aktuellOderNochNichtsVeroeffentlicht() throws Exception {
         assertEquals("noch kein Paket veröffentlicht", service(5).check().message());
 
