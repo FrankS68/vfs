@@ -15,7 +15,18 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 - **Automatisch verschlagworten** (Kontextmenü im Tree): Bilder, Videos und Musik eines Ordners
   samt Unterordnern bekommen Tags aus Aufnahmedatum, Ort (aus den GPS-Daten, offline), Kamera,
   Ordnernamen, schon eingetragenen Stichwörtern (Lightroom, Windows-Explorer) und bei Musik
-  Interpret, Album und Genre. Ein zweiter Lauf vergibt nichts doppelt.
+  Interpret, Album und Genre. Ein zweiter Lauf vergibt nichts doppelt. (#30)
+- **Massen-Taggen:** In der Galerie mit Strg+Klick, Shift+Klick oder „Alle auswählen“ (auch noch nicht
+  geladene Bilder) viele Dateien auswählen und gemeinsam taggen. Der Tag-Dialog hat ein Suchfeld,
+  zeigt bei mehreren Dateien „Strand 27/30“ mit „+ alle“ und die zuletzt vergebenen Tags. Beim
+  Durchblättern im Bilddialog liegen die zuletzt vergebenen Tags auf den Tasten 1–9.
+- **Tags an Ordnern gelten für alles darin**, auch in Unterordnern, in Galerie und Triage nach Tag.
+- **Filter „Nur ohne Tags“** in der Galerie, um gezielt den Rest abzuarbeiten.
+
+### Behoben
+
+- Enter im Tag-Dialog startete auch die Suche der Galerie und hob dabei die Auswahl auf; die Pfeiltasten
+  blätterten beim Tippen im Tag-Dialog im Bild darunter weiter.
 
 ## 1.0.0 – 2026-12-17
 

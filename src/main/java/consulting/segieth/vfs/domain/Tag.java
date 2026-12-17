@@ -75,4 +75,21 @@ public class Tag {
 
     @Override
     public String toString() { return getFullPath(); }
+
+    /**
+     * Gleich bei gleicher ID: sonst galt ein frisch geladener Tag in
+     * {@link FileNode#addTag} als neu und landete doppelt an der Datei.
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (obj == this) return true;
+        if (!(obj instanceof Tag other)) return false;
+        return id != null && id.equals(other.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        // fest, damit sich der Hash beim Speichern (ID wird vergeben) nicht ändert
+        return Tag.class.hashCode();
+    }
 }

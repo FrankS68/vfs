@@ -113,6 +113,16 @@ public class ImageService {
 		return repository.findByFolder(folderAddress, pageable);
 	}
 
+	/** Wie {@link #findImages}, aber nur Dateien ohne Tag (auch keinen über einen Ordner). */
+	public Slice<ImageFile> findUntaggedImages(String query, Pageable pageable) {
+		return repository.findUntaggedByQuery(query == null ? "" : query, pageable);
+	}
+
+	/** Wie {@link #findByFolder}, aber nur Dateien ohne Tag (auch keinen über einen Ordner). */
+	public Slice<ImageFile> findUntaggedByFolder(String folderAddress, Pageable pageable) {
+		return repository.findUntaggedByFolder(folderAddress, pageable);
+	}
+
 	public Slice<ImageFile> findByTag(Long tagId, Pageable pageable) {
 		return repository.findByTagId(tagId, pageable);
 	}

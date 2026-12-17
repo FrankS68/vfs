@@ -16,6 +16,13 @@ public interface FileNodeRepository extends JpaRepository<FileNode, Long> {
 
     FileNode findBySystemAndAddress(String system, String address);
 
+    /** Mehrere Knoten eines Dateisystems auf einmal, z.B. alle Vorfahren einer Datei. */
+    List<FileNode> findBySystemAndAddressIn(String system, java.util.Collection<String> addresses);
+
+    /** Wie viele der Knoten {@code ids} jeden Tag tragen: Zeilen aus Tag-ID und Anzahl. */
+    @Query("SELECT t.id, COUNT(f) FROM FileNode f JOIN f.tags t WHERE f.id IN :ids GROUP BY t.id")
+    List<Object[]> countTagsOf(@Param("ids") java.util.Collection<Long> ids);
+
     @Query("SELECT f FROM FileNode f JOIN f.tags t WHERE t = :tag")
     List<FileNode> findByTag(@Param("tag") consulting.segieth.vfs.domain.Tag tag);
 

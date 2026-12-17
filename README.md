@@ -14,7 +14,7 @@ Technik: Java 21, Spring Boot 4, Vaadin 25, H2-Datenbank, Login per OAuth2 über
 |---|---|---|
 | **FileSystem Tree** | `/` | Baum aller Dateisysteme, Verzeichnisse und Tags. Verzeichnisse scannen, Dateien verschieben, taggen, automatisch verschlagworten, Duplikate unter einem Ordner oder Tag anzeigen und auflösen, Hashes und Thumbnails berechnen |
 | **FileSystem List** | `/filesystem-list` | Dateisysteme anlegen, bearbeiten, löschen (Name, Pfad, Trash-Pfad, Beschreibung); Scan, Hashes, Thumbnails |
-| **Gallery** | `/gallery` | Bilder, Videos und Musik durchsuchen, ansehen bzw. abspielen, mehrere auswählen, taggen, Tags bearbeiten, verschieben |
+| **Gallery** | `/gallery` | Bilder, Videos und Musik durchsuchen, ansehen bzw. abspielen, mehrere auswählen (Strg+Klick, Shift+Klick, „Alle auswählen“), taggen, Tags bearbeiten, verschieben; Filter „Nur ohne Tags“; beim Durchblättern Schnell-Tags auf den Tasten 1–9 |
 | **Image List** | `/imagelist` | Bilder als Tabelle |
 | **Triage** | `/triage` | Bilder, Videos und Musik eines Ordners oder Tags gemeinsam bewerten: 👍 Behalten oder 🗑 Trash, pro Benutzer. Serienbilder werden erkannt und lassen sich zusammen bewerten. Ein Admin verschiebt danach die Bilder mit Konsens für Trash |
 | **Duplikate** | `/duplicates` | Doppelte Dateien finden und in den Trash verschieben |
@@ -35,6 +35,12 @@ Wichtige Regeln:
   Notensymbol; ein Klick spielt ab, mit Spulen. Formate, die der Browser nicht kann (z.B. avi, mkv,
   wmv, wma), zeigen nur ein Symbol. In der Windows-App öffnet „Im Video-Player öffnen“ die Datei im
   Standardprogramm.
+- **Tags an Ordnern** gelten für alle Dateien darin, auch in Unterordnern: Galerie und Triage nach
+  einem Tag zeigen sie mit, der Bilddialog zeigt sie als „(Ordner)“, und „Nur ohne Tags“ lässt sie weg.
+- **Tag-Dialog:** oben die vergebenen Tags (bei mehreren Dateien mit Anzahl, z.B. „Strand 27/30“, und
+  „+ alle“), darunter ein Suchfeld. Enter weist einen passenden Tag zu oder legt den eingegebenen Pfad
+  neu an (`Urlaub/Kreta`). „Zuletzt“ zeigt die in dieser Sitzung zuletzt vergebenen Tags; die ersten neun
+  liegen im Bilddialog der Galerie auf den Tasten 1–9 (nochmal drücken entfernt den Tag wieder).
 - **Automatisch verschlagworten** (Kontextmenü im Tree, angemeldet): Alle Bilder, Videos und
   Musikstücke eines Ordners samt Unterordnern (oder eine einzelne Datei) bekommen Tags aus ihren
   Metadaten. Noch nicht eingelesene Unterordner werden dabei eingelesen.
