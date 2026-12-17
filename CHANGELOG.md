@@ -20,7 +20,9 @@ Erstes Release.
   Die Galerie zeigt bei Videos das erste Bild mit ▶ und spielt im Dialog ab, mit Spulen.
   Taggen und Bewerten wie bei Bildern; Formate, die der Browser nicht kann, öffnet die
   Windows-App im Standardprogramm. (#24)
-- **Seite „Änderungen“** mit dieser Liste. Ist ein Update verfügbar, steht dort, was es bringt.
+- **Seite „Änderungen“** mit dieser Liste. Ist ein Update verfügbar, steht dort, was es bringt. (#25)
+- **Neustart im offenen Tab:** Nach einem Update oder Beenden und erneutem Start lädt sich ein noch
+  offener VFS-Tab von selbst neu; VFS öffnet kein zweites Fenster. (#26)
 - **Dateisystem aus VFS entfernen** samt virtuellem Zwilling, mit Rückfrage und Anzahl der
   betroffenen Einträge, Tags und Bewertungen. Die Dateien auf der Platte bleiben. (#22)
 - **Symbol im Infobereich:** VFS.exe läuft ohne Konsolenfenster; über das Symbol VFS öffnen,
