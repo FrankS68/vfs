@@ -32,7 +32,8 @@ public class ProcessLogger {
         HASH("🔑 Hashes berechnen"),
         THUMBNAIL("🖼 Thumbnails"),
         TRASH("🗑 In Trash"),
-        REMOVE("❌ Aus VFS entfernen");
+        REMOVE("❌ Aus VFS entfernen"),
+        AUTOTAG("🏷 Automatisch verschlagworten");
 
         final String label;
         ProcessType(String label) { this.label = label; }
@@ -55,6 +56,10 @@ public class ProcessLogger {
         private final String location;
         private final Instant startTime;
         private Notification notification;
+        /** Zeile „läuft...“ der offenen Notification; {@link #progress} ersetzt nur ihren Text. */
+        private Span runningDetail;
+        /** Ab success/error zählt kein Zwischenstand mehr (der käme sonst nach dem Ende an). */
+        private volatile boolean finished;
 
         ProcessHandle(UI ui, ProcessType type, String location, Instant startTime) {
             this.ui = ui;
@@ -74,8 +79,18 @@ public class ProcessLogger {
                     "läuft...",
                     "#666");
 
+            runningDetail = (Span) content.getComponentAt(2);
             notification.add(content);
             notification.open();
+        }
+
+        /** Zwischenstand in der laufenden Notification anzeigen. */
+        public void progress(String detail) {
+            if (finished) return;
+            ui.access(() -> {
+                // nur den Text tauschen, die Karte bleibt dieselbe
+                if (!finished && runningDetail != null) runningDetail.setText(detail);
+            });
         }
 
         public void success(String result) {
@@ -89,6 +104,7 @@ public class ProcessLogger {
         private void finishWith(String title, String result, NotificationVariant variant, String color) {
             long ms = Duration.between(startTime, Instant.now()).toMillis();
             String duration = ms < 1000 ? ms + " ms" : String.format("%.1f s", ms / 1000.0);
+            finished = true;
 
             ui.access(() -> {
                 if (notification != null) notification.close();

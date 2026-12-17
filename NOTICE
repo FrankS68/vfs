@@ -2,3 +2,7 @@ VFS
 Copyright 2026 Frank Segieth
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+src/main/resources/geo/orte.tsv.gz is derived from GeoNames (https://www.geonames.org),
+licensed under the Creative Commons Attribution 4.0 License
+(https://creativecommons.org/licenses/by/4.0/).

@@ -47,7 +47,12 @@ public class TagService {
     /** Neuen Tag anlegen */
     @Transactional
     public Tag createTag(String name, Tag parent, AppUserInfo user, boolean isPublic) {
-        String userId = user.getUserId().toString();
+        return createTag(name, parent, user.getUserId().toString(), isPublic);
+    }
+
+    /** Neuen Tag für eine Owner-ID anlegen; gibt es ihn schon, den vorhandenen. */
+    @Transactional
+    public Tag createTag(String name, @Nullable Tag parent, String userId, boolean isPublic) {
         Optional<Tag> existing = parent == null
                 ? tagRepository.findRootTagByNameAndOwnerUserId(name, userId)
                 : tagRepository.findByNameAndParentAndOwnerUserId(name, parent, userId);

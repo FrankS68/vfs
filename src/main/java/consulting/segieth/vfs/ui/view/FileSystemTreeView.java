@@ -31,6 +31,7 @@ import com.vaadin.flow.router.PreserveOnRefresh;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
+import consulting.segieth.vfs.autotag.AutoTagService;
 import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.domain.FileSystem;
@@ -78,6 +79,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
     private DuplicateDialogs duplicateDialogs;
     private final FolderOpenService folderOpenService;
     private final FileSystemRemovalService removalService;
+    private final AutoTagService autoTagService;
     /** Ordner aus {@code ?open=}, der nach dem Anhängen an die UI geöffnet wird */
     private String pendingOpen;
 
@@ -89,8 +91,10 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                                ProcessLogger processLogger,
                                ImageService imageService, HashService hashService,
                                FolderOpenService folderOpenService,
-                               FileSystemRemovalService removalService) {
+                               FileSystemRemovalService removalService,
+                               AutoTagService autoTagService) {
         super(fsService);
+        this.autoTagService = autoTagService;
         this.folderOpenService = folderOpenService;
         this.removalService = removalService;
         this.treeService = treeService;
@@ -438,9 +442,45 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                 picker.open();
             }));
 
+        var autoTagItem = contextMenu.addItem("Automatisch verschlagworten …", event ->
+            event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
+                 .ifPresent(n -> autoTag(n.getFileNode())));
+
         scanItem.setVisible(canEdit);
         tagItem.setVisible(canEdit);
+        autoTagItem.setVisible(canEdit);
         moveItem.setVisible(canEdit);
+    }
+
+    /** Tags aus Metadaten und Ordnernamen für einen Ordner samt Unterordnern (oder eine Datei). */
+    private void autoTag(FileNode target) {
+        if (!(target instanceof ImageFile) && "file".equals(target.getType())) {
+            Notification.show("Nur für Ordner, Bilder, Videos und Musik", 3000, Notification.Position.BOTTOM_START);
+            return;
+        }
+        if (autoTagService.isRunning()) {
+            Notification.show("Es läuft schon eine automatische Verschlagwortung", 3000, Notification.Position.MIDDLE);
+            return;
+        }
+        String owner = currentUser.require().getUserId().toString();
+        new AutoTagDialog(target, isPublic -> {
+            UI ui = UI.getCurrent();
+            ProcessLogger.ProcessHandle handle = processLogger.start(ui, ProcessType.AUTOTAG, target.getAddress());
+            Thread thread = new Thread(() -> {
+                try {
+                    AutoTagService.Result result = autoTagService.tag(target, owner, isPublic,
+                            r -> handle.progress(r.files() + " Dateien angesehen …"));
+                    ui.access(() -> {
+                        fileSystemTree.getDataProvider().refreshAll();
+                        handle.success(result.summary());
+                    });
+                } catch (Exception e) {
+                    handle.error(e.getMessage());
+                }
+            }, "vfs-autotag");
+            thread.setDaemon(true);
+            thread.start();
+        }).open();
     }
 
     private void scanSelected() {
