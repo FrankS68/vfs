@@ -12,7 +12,7 @@ Technik: Java 21, Spring Boot 4, Vaadin 25, H2-Datenbank, Login per OAuth2 über
 
 | Ansicht | Route | Was sie kann |
 |---|---|---|
-| **FileSystem Tree** | `/` | Baum aller Dateisysteme, Verzeichnisse und Tags. Verzeichnisse scannen, Dateien verschieben, taggen, Duplikate unter einem Ordner oder Tag anzeigen und auflösen, Hashes und Thumbnails berechnen |
+| **FileSystem Tree** | `/` | Baum aller Dateisysteme, Verzeichnisse und Tags. Verzeichnisse scannen, Dateien verschieben, taggen, automatisch verschlagworten, Duplikate unter einem Ordner oder Tag anzeigen und auflösen, Hashes und Thumbnails berechnen |
 | **FileSystem List** | `/filesystem-list` | Dateisysteme anlegen, bearbeiten, löschen (Name, Pfad, Trash-Pfad, Beschreibung); Scan, Hashes, Thumbnails |
 | **Gallery** | `/gallery` | Bilder, Videos und Musik durchsuchen, ansehen bzw. abspielen, mehrere auswählen, taggen, Tags bearbeiten, verschieben |
 | **Image List** | `/imagelist` | Bilder als Tabelle |
@@ -35,6 +35,22 @@ Wichtige Regeln:
   Notensymbol; ein Klick spielt ab, mit Spulen. Formate, die der Browser nicht kann (z.B. avi, mkv,
   wmv, wma), zeigen nur ein Symbol. In der Windows-App öffnet „Im Video-Player öffnen“ die Datei im
   Standardprogramm.
+- **Automatisch verschlagworten** (Kontextmenü im Tree, angemeldet): Alle Bilder, Videos und
+  Musikstücke eines Ordners samt Unterordnern (oder eine einzelne Datei) bekommen Tags aus ihren
+  Metadaten. Noch nicht eingelesene Unterordner werden dabei eingelesen.
+
+  | Tag | Quelle |
+  |---|---|
+  | `Datum/2019/07 Juli` | Aufnahmedatum (EXIF, bei Videos die Aufnahmezeit); sonst ein Datum im Datei- oder Ordnernamen (`IMG_20190714_…`, `2019-07 Kreta`, `Sylt 2018`) |
+  | `Ort/Griechenland/Chania` | GPS-Position: nächster Ort mit mindestens 5000 Einwohnern im Umkreis von 25 km, offline aus der mitgelieferten GeoNames-Liste |
+  | `Kamera/Canon EOS 80D` | Hersteller und Modell |
+  | `Ordner/Kreta` | Ordnernamen unterhalb des Dateisystems, ohne Datumsangaben und ohne Namen wie „DCIM“, „100CANON“ oder „Neuer Ordner“ |
+  | `Stichwort/…` | eingebettete Stichwörter: IPTC und XMP (Lightroom, Picasa & Co.), Windows-„Markierungen“ |
+  | `Musik/Interpret/…`, `Musik/Album/…`, `Musik/Genre/…` | ID3- und andere Musik-Tags |
+
+  Die Tags gehören dem angemeldeten Benutzer und sind privat, außer man setzt in der Rückfrage das
+  Häkchen „öffentlich“. Ein zweiter Lauf vergibt nichts doppelt, von Hand vergebene Tags bleiben.
+  Die Ortsliste erzeugt `scripts/orte-aktualisieren.sh` neu.
 - Beim Start entfernt VFS doppelte DB-Einträge (gleiche Adresse und System) und ergänzt fehlende
   Dateiattribute (Größe, Erstell- und Änderungsdatum). Videos und Musik, die ein älterer Scan als
   einfache Datei aufgenommen hat, werden dabei zu Medien (Tags und Bewertungen bleiben).
@@ -47,11 +63,13 @@ src/main/java/consulting/segieth
 ├── DesktopLauncher.java          nur Profil "desktop": Browser öffnen, zweite Instanz verhindern
 ├── base/ui                       MainLayout, ViewToolbar
 └── vfs
+    ├── autotag                   Automatische Verschlagwortung: Metadaten, Ordnernamen, Ortssuche
     ├── domain                    Entities und Repositories (FileNode, FileSystem, ImageFile, Tag, FileVote)
     ├── service                   Scan, Hashes, Duplikate, Verschieben, Tags, Triage, Thumbnails
     └── ui/view                   Vaadin-Views und Dialoge
 src/main/resources
 ├── application.properties        gemeinsame Einstellungen, Endpunkte der OAuth-Provider
+├── geo/orte.tsv.gz               Ortsliste für Orts-Tags (GeoNames, CC BY 4.0)
 └── application-desktop.properties  Profil für VFS.exe
 src/test/resources
 └── application-test.properties   Profil für Tests (In-Memory-Datenbank)

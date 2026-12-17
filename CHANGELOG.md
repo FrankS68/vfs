@@ -10,6 +10,13 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Automatisch verschlagworten** (Kontextmenü im Tree): Bilder, Videos und Musik eines Ordners
+  samt Unterordnern bekommen Tags aus Aufnahmedatum, Ort (aus den GPS-Daten, offline), Kamera,
+  Ordnernamen, schon eingetragenen Stichwörtern (Lightroom, Windows-Explorer) und bei Musik
+  Interpret, Album und Genre. Ein zweiter Lauf vergibt nichts doppelt.
+
 ## 1.0.0 – 2026-12-17
 
 Erstes Release.
