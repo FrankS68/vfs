@@ -35,6 +35,9 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 
+import org.springframework.beans.factory.ObjectProvider;
+
+import consulting.segieth.DesktopLauncher;
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.domain.TagRepository;
 import consulting.segieth.vfs.service.DuplicateService;
@@ -61,6 +64,8 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
     private final MoveService moveService;
     private final TreeService treeService;
     private final TagRepository tagRepository;
+    /** Datei im Standardprogramm öffnen; nur im Desktop-Betrieb, sonst {@code null}. */
+    private final java.util.function.Consumer<java.io.File> openExternally;
 
     private final FlexLayout imageContainer;
     private final TextField searchField;
@@ -136,8 +141,11 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
     }
 
     public GalleryView(ImageService service, TagService tagService, CurrentUser currentUser,
-                       MoveService moveService, TreeService treeService, TagRepository tagRepository) {
+                       MoveService moveService, TreeService treeService, TagRepository tagRepository,
+                       ObjectProvider<DesktopLauncher> desktopLauncher) {
         this.service = service;
+        DesktopLauncher launcher = desktopLauncher.getIfAvailable();
+        this.openExternally = launcher == null ? null : file -> launcher.openWithSystem(file.toPath());
         this.tagService = tagService;
         this.currentUser = currentUser;
         this.canEdit = currentUser.get().isPresent();
@@ -337,16 +345,8 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
             });
         });
 
-        // Bild
-        Image img;
-        if (image.hasThumbnail()) {
-            img = new Image(ImageSources.thumbnail(image), image.getName());
-        } else {
-            img = new Image("icons/icon.png", image.getName());
-        }
-        img.setWidth("200px");
-        img.setHeight("150px");
-        img.getStyle().set("object-fit", "cover").set("display", "block");
+        // Bild, Video-Vorschau oder Musik-Symbol
+        Component img = MediaViews.tile(image, "200px", "150px");
 
         Span label = new Span(image.getName());
         label.getStyle()
@@ -358,7 +358,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 .set("text-overflow", "ellipsis");
 
         // Klick auf Bild öffnet Dialog (nicht Checkbox oder Tag-Button)
-        img.addClickListener(e -> showImageDialog(image, getCurrentImages()));
+        img.getElement().addEventListener("click", e -> showImageDialog(image, getCurrentImages()));
         label.addClickListener(e -> showImageDialog(image, getCurrentImages()));
 
         tagBtn.setVisible(canEdit);
@@ -495,24 +495,36 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
             prevBtn.setEnabled(currentIdx[0] > 0);
             nextBtn.setEnabled(currentIdx[0] < images.size() - 1);
 
-            // Thumbnail sofort
-            if (current.hasThumbnail()) {
-                fullImg.setSrc(ImageSources.thumbnail(current));
+            imgWrapper.removeAll();
+            if (!current.isPicture()) {
+                // Video/Musik: Player statt Bild
+                imgWrapper.add(MediaViews.player(current, "calc(90vh - 140px)", openExternally));
             } else {
-                fullImg.setSrc("icons/icon.png");
-            }
+                imgWrapper.add(fullImg);
+                // Thumbnail sofort
+                if (current.hasThumbnail()) {
+                    fullImg.setSrc(ImageSources.thumbnail(current));
+                } else {
+                    fullImg.setSrc("icons/icon.png");
+                }
 
-            // Original asynchron
-            UI ui = UI.getCurrent();
-            Thread t = new Thread(() -> {
-                try {
-                    java.io.File file = current.getPath().toFile();
-                    if (file.exists() && file.canRead()) {
-                        ui.access(() -> fullImg.setSrc(ImageSources.original(file)));
-                    }
-                } catch (Exception ignored) {}
-            });
-            t.start();
+                // Original asynchron
+                UI ui = UI.getCurrent();
+                Thread t = new Thread(() -> {
+                    try {
+                        java.io.File file = current.getPath().toFile();
+                        if (file.exists() && file.canRead()) {
+                            ui.access(() -> {
+                                // inzwischen weitergeblättert? Dann nicht mehr setzen
+                                if (images.get(currentIdx[0]) == current) {
+                                    fullImg.setSrc(ImageSources.original(file));
+                                }
+                            });
+                        }
+                    } catch (Exception ignored) {}
+                });
+                t.start();
+            }
 
             // Tags
             tagRow.removeAll();

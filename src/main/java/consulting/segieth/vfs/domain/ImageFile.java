@@ -69,6 +69,23 @@ public class ImageFile extends FileNode {
         return bufferedImage;
     }
 
+    /** Bild, Video oder Musik (nach {@link #getType()}). */
+    public MediaKind getMediaKind() {
+        return MediaKind.ofType(getType());
+    }
+
+    public boolean isPicture() {
+        return getMediaKind() == MediaKind.PICTURE;
+    }
+
+    public boolean isVideo() {
+        return getMediaKind() == MediaKind.VIDEO;
+    }
+
+    public boolean isAudio() {
+        return getMediaKind() == MediaKind.AUDIO;
+    }
+
     public Path getPath() {
         return Paths.get(getAddress());
     }

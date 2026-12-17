@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.domain.ImageRepository;
+import consulting.segieth.vfs.domain.MediaKind;
 
 @Service
 public class ImageService {
@@ -36,6 +37,10 @@ public class ImageService {
 			String description,
 			LocalDate synchDate) {
 		Path path = Paths.get(pathString);
+		MediaKind media = MediaKind.ofFileName(pathString);
+		if (media != null) {
+			return createMedia(media, name, system, pathString, synchDate);
+		}
 		try {
 			BufferedImage bufferedImage = getBufferedImage(path);
 			if (bufferedImage == null) return null;
@@ -54,6 +59,22 @@ public class ImageService {
 			exc.printStackTrace();
 		}
 		return null;
+	}
+
+	/**
+	 * Video oder Musik: nur an der Endung erkannt, die Datei wird nicht gelesen.
+	 * Kein Thumbnail; die Galerie zeigt das erste Videobild bzw. ein Notensymbol.
+	 */
+	public ImageFile createMedia(MediaKind media, String name, String system, String pathString, LocalDate synchDate) {
+		ImageFile file = new ImageFile();
+		file.setName(name);
+		file.setSystem(system);
+		file.setAddress(pathString);
+		file.setType(media.type());
+		file.setDescription(media == MediaKind.VIDEO ? "Video" : "Musik");
+		file.setSynchDate(synchDate);
+		repository.saveAndFlush(file);
+		return file;
 	}
 
 	private BufferedImage getBufferedImage(Path path) throws IOException {
@@ -118,7 +139,7 @@ public class ImageService {
 		do {
 			slice = repository.findAllBy(PageRequest.of(page++, 50));
 			for (ImageFile image : slice.getContent()) {
-				if (!image.hasThumbnail()) {
+				if (image.isPicture() && !image.hasThumbnail()) {
 					try {
 						image.generateThumbnail();
 						repository.save(image);

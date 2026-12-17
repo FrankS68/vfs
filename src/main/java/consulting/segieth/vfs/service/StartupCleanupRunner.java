@@ -13,13 +13,19 @@ import consulting.segieth.vfs.domain.FileNodeRepository;
 public class StartupCleanupRunner implements ApplicationRunner {
 
     private final FileNodeRepository fileNodeRepository;
+    private final MediaMigration mediaMigration;
 
-    public StartupCleanupRunner(FileNodeRepository fileNodeRepository) {
+    public StartupCleanupRunner(FileNodeRepository fileNodeRepository, MediaMigration mediaMigration) {
         this.fileNodeRepository = fileNodeRepository;
+        this.mediaMigration = mediaMigration;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        int media = mediaMigration.convertPlainFilesToMedia();
+        if (media > 0) {
+            System.out.println("StartupCleanup: " + media + " Videos/Musikdateien als Medien übernommen.");
+        }
         removeDuplicateDbEntries();
         fillMissingFileMetadata();
     }
@@ -62,7 +68,7 @@ public class StartupCleanupRunner implements ApplicationRunner {
         List<consulting.segieth.vfs.domain.FileNode> all = fileNodeRepository.findAll();
         int updated = 0;
         for (consulting.segieth.vfs.domain.FileNode node : all) {
-            if (!node.getType().equals("file") && !node.getType().equals("image")) continue;
+            if (!java.util.Set.of("file", "image", "video", "audio").contains(node.getType())) continue;
             if (node.getFileSize() != null) continue; // bereits vorhanden
             try {
                 java.nio.file.Path path = java.nio.file.Paths.get(node.getAddress());
