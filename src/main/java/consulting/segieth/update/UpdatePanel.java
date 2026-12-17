@@ -89,8 +89,8 @@ public class UpdatePanel extends VerticalLayout {
         try {
             updates.restart();
             action.setEnabled(false);
-            statusText.setText("VFS startet neu, gleich öffnet sich ein neues Browserfenster.");
-            Notification.show("VFS startet neu und spielt das Update ein …", 8000, Notification.Position.MIDDLE);
+            statusText.setText("VFS startet neu, diese Seite lädt sich gleich von selbst neu.");
+            Notification.show("VFS startet neu und spielt das Update ein. Diese Seite lädt sich danach von selbst neu.", 8000, Notification.Position.MIDDLE);
         } catch (IOException e) {
             Notification.show("Neustart fehlgeschlagen: " + e.getMessage(), 6000, Notification.Position.BOTTOM_START)
                     .addThemeVariants(NotificationVariant.LUMO_ERROR);

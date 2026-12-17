@@ -208,6 +208,12 @@ aus. „Jetzt neu starten“ beendet VFS; ein Skript wartet darauf, kopiert das 
 Paket über die Installation und startet VFS wieder (Protokoll:
 `.vfs\updates\update.log`). Daten und Einstellungen unter `.vfs` bleiben unberührt.
 
+Ein offener VFS-Tab lädt sich nach dem Neustart von selbst neu; VFS öffnet dann kein zweites
+Fenster. Das gilt auch für Beenden über das Symbol im Infobereich und späteres Starten: VFS
+merkt sich beim Beenden, ob noch ein Tab offen war (`.vfs\browser-tab-offen`), und wartet beim
+nächsten Start bis zu 10 Sekunden, ob er sich meldet. Nur sonst öffnet es den Browser.
+„In VFS öffnen“ aus dem Explorer öffnet weiterhin direkt den gewählten Ordner.
+
 Neuer ist, was eine höhere Build-Nummer hat. Ein selbst gebautes Paket hat Build 0,
 dafür wird also jedes veröffentlichte Paket angeboten. Die Pakete baut der Workflow
 `.github/workflows/windows-paket.yml` auf einem Windows-Server von GitHub:
