@@ -17,6 +17,8 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.vaadin.flow.component.tabs.TabSheet;
 
+import consulting.segieth.feedback.VikunjaPanel;
+import consulting.segieth.feedback.WishService;
 import de.witchcafe.auth.domain.UserManagementService;
 import de.witchcafe.auth.ui.UserAdminPanel;
 import jakarta.annotation.security.RolesAllowed;
@@ -28,6 +30,7 @@ class AdminViewTest {
 
     @Autowired UserManagementService users;
     @Autowired ObjectProvider<ClientRegistrationRepository> registrations;
+    @Autowired WishService wishes;
 
     @AfterEach
     void abmelden() {
@@ -47,9 +50,12 @@ class AdminViewTest {
 
     @Test
     void benutzerUndProvider() {
-        AdminView view = new AdminView(users, registrations);
+        AdminView view = new AdminView(users, registrations, wishes);
         TabSheet tabs = (TabSheet) view.getChildren().filter(TabSheet.class::isInstance).findFirst().orElseThrow();
-        assertEquals(2, tabs.getTabCount());
+        assertEquals(3, tabs.getTabCount());
+        tabs.setSelectedIndex(2);
+        assertEquals("💡 Wünsche (Vikunja)", tabs.getSelectedTab().getLabel());
+        assertTrue(tabs.getComponent(tabs.getSelectedTab()) instanceof VikunjaPanel);
         tabs.setSelectedIndex(1);
         assertEquals("🔑 Anmeldung (OAuth-Provider)", tabs.getSelectedTab().getLabel());
         tabs.setSelectedIndex(0);

@@ -103,6 +103,12 @@ Wichtige Regeln:
     bleiben der automatischen Verschlagwortung vorbehalten.
   - Der API-Schlüssel liegt nur in der lokalen Datenbank und wird nie wieder angezeigt; die Kosten
     rechnet der Anbieter über den eigenen Schlüssel ab.
+- **Hilfe und Wünsche:** Oben rechts öffnet „❓ Wie geht das?“ die Hilfe (aus
+  `src/main/resources/help/hilfe.md`; die Zeile `Seiten:` unter einem Thema legt fest, auf welchen Seiten
+  es zuerst kommt). „👎 Das ist doof“ legt einen Wunsch als Aufgabe in Vikunja an
+  (`PUT /api/v1/projects/{id}/tasks`), mit Seite, Benutzer und Version. Adresse, Projekt und API-Token
+  (Rechte: Projekte lesen, Aufgaben anlegen) trägt ein Admin unter „⚙ Administration“ → „💡 Wünsche
+  (Vikunja)“ ein; der Token liegt nur in der lokalen Datenbank und wird nie wieder angezeigt.
 - Beim Start entfernt VFS doppelte DB-Einträge (gleiche Adresse und System) und ergänzt fehlende
   Dateiattribute (Größe, Erstell- und Änderungsdatum). Videos und Musik, die ein älterer Scan als
   einfache Datei aufgenommen hat, werden dabei zu Medien (Tags und Bewertungen bleiben).

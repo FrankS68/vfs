@@ -1,0 +1,123 @@
+package consulting.segieth.feedback;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import consulting.segieth.feedback.VikunjaClient.Target;
+import consulting.segieth.feedback.VikunjaClient.Task;
+import consulting.segieth.feedback.VikunjaClient.VikunjaException;
+
+/** Vikunja-Schnittstelle gegen einen kleinen Test-Server. */
+class VikunjaClientTest {
+
+    record Request(String method, String path, String auth, String body) {}
+
+    HttpServer server;
+    String base;
+    final List<Request> requests = new ArrayList<>();
+    int status = 200;
+    String answer = "{}";
+
+    @BeforeEach
+    void start() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", this::handle);
+        server.start();
+        base = "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop(0);
+    }
+
+    private void handle(HttpExchange ex) throws IOException {
+        requests.add(new Request(ex.getRequestMethod(), ex.getRequestURI().getPath(),
+                ex.getRequestHeaders().getFirst("Authorization"),
+                new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+        byte[] out = answer.getBytes(StandardCharsets.UTF_8);
+        ex.sendResponseHeaders(status, out.length);
+        ex.getResponseBody().write(out);
+        ex.close();
+    }
+
+    @Test
+    void aufgabeAnlegen() {
+        status = 201;
+        answer = "{\"id\":42,\"index\":7,\"identifier\":\"#7\",\"title\":\"x\"}";
+        Task task = new VikunjaClient().createTask(new Target(base + "/api/v1/", 3, " geheim "), "Titel", "<p>Text</p>");
+
+        assertEquals(42, task.id());
+        assertEquals("#7", task.identifier());
+        assertEquals(base + "/tasks/42", task.url());
+        Request r = requests.get(0);
+        assertEquals("PUT", r.method());
+        assertEquals("/api/v1/projects/3/tasks", r.path());
+        assertEquals("Bearer geheim", r.auth());
+        assertTrue(r.body().contains("\"title\":\"Titel\""), r.body());
+        assertTrue(r.body().contains("\"description\":\"<p>Text</p>\""), r.body());
+    }
+
+    @Test
+    void projektPruefen() {
+        answer = "{\"id\":3,\"title\":\"VFS-Wünsche\"}";
+        assertEquals("VFS-Wünsche", new VikunjaClient().projectTitle(new Target(base, 3, "t")));
+        assertEquals("GET", requests.get(0).method());
+        assertEquals("/api/v1/projects/3", requests.get(0).path());
+    }
+
+    @Test
+    void fehlerOhneToken() {
+        status = 401;
+        answer = "{\"code\":11,\"message\":\"invalid token\"}";
+        VikunjaException e = assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 3, "geheim123")));
+        assertTrue(e.getMessage().contains("Token ab"), e.getMessage());
+        assertFalse(e.getMessage().contains("geheim123"));
+
+        status = 404;
+        assertTrue(assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 9, "t"))).getMessage().contains("Projekt 9"));
+
+        status = 500;
+        answer = "{\"message\":\"kaputt\"}";
+        assertEquals("Vikunja antwortet mit HTTP 500: kaputt", assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 3, "t"))).getMessage());
+
+        assertTrue(assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 3, ""))).getMessage().contains("Kein API-Token"));
+        assertTrue(assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target("ftp://x", 3, "t"))).getMessage().contains("Ungültige Adresse"));
+        assertFalse(new Target(base, 3, "geheim123").toString().contains("geheim123"));
+    }
+
+    @Test
+    void nichtErreichbar() {
+        server.stop(0);
+        VikunjaException e = assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 3, "t")));
+        assertTrue(e.getMessage().startsWith("127.0.0.1 nicht erreichbar"), e.getMessage());
+    }
+
+    @Test
+    void adresse() {
+        assertEquals("https://v.fritz.box", VikunjaClient.webBase("https://v.fritz.box/api/v1/"));
+        assertEquals("https://v.fritz.box/vikunja", VikunjaClient.webBase(" https://v.fritz.box/vikunja// "));
+        assertEquals("https://v.fritz.box/api/v1/projects/1", VikunjaClient.uri("https://v.fritz.box", "/projects/1").toString());
+    }
+}
