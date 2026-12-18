@@ -29,6 +29,8 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ### Geändert
 
+- **Updates nur für Admins:** Den Menüpunkt „Updates“ der Windows-App, die Seite dazu und den Hinweis auf ein
+  neues Update unter „Änderungen“ sehen nur noch Admins.
 - **Nur aus dem Heimnetz erreichbar:** VFS antwortet nur noch, wenn es über eine interne Adresse aufgerufen
   wird (etwa `spiekeroog.fritz.box` oder `192.168.178.x`) und die Verbindung aus dem Heimnetz kommt. Von außen,
   etwa über `computer.segieth.cologne`, gibt es „Kein Zugriff“, auch nicht mit Anmeldung. Weitere interne Namen

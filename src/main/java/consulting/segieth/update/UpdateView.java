@@ -8,17 +8,18 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
 
 import consulting.segieth.changelog.ChangelogView;
+import de.witchcafe.auth.AppRoles;
+import jakarta.annotation.security.RolesAllowed;
 
 /**
  * Seite „Updates“: laufende Version, Kanal und Laden/Neustart ({@link UpdatePanel}).
- * Im Menü nur bei VFS.exe / VFS-java.cmd unter Windows.
+ * Im Menü nur bei VFS.exe / VFS-java.cmd unter Windows, und nur für Admins.
  */
 @Route(UpdateView.ROUTE)
 @PageTitle("Updates")
-@AnonymousAllowed
+@RolesAllowed(AppRoles.ADMIN)
 public class UpdateView extends VerticalLayout {
 
     public static final String ROUTE = "updates";

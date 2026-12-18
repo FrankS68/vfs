@@ -271,7 +271,7 @@ Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSys
 
 ### Updates
 
-Die Seite „Updates“ (im Menü, nur in der Windows-App; „neu“ bzw. „Neustart“ daneben, wenn ein
+Die Seite „Updates“ (im Menü, nur in der Windows-App und nur für Admins; „neu“ bzw. „Neustart“ daneben, wenn ein
 Update bereitliegt) zeigt die laufende Version und den Update-Kanal:
 
 | Kanal | Woher |
@@ -310,8 +310,8 @@ dafür wird also jedes veröffentlichte Paket angeboten. Die Pakete baut der Wor
 
 Was jede Version bringt, steht in [`CHANGELOG.md`](CHANGELOG.md). VFS zeigt die Datei auf der
 Seite „Änderungen“ (Link unten im Seitenmenü) und markiert die laufende Version. Bietet die
-Windows-App ein Update an, lädt die Seite die Änderungsliste dieses Updates und zeigt oben,
-was dazukommt.
+Windows-App ein Update an, lädt die Seite für Admins die Änderungsliste dieses Updates und zeigt
+oben, was dazukommt.
 
 Der Workflow hängt `CHANGELOG.md` an jedes Release und nimmt den passenden Abschnitt als
 Release-Text: beim Release den Abschnitt `## X.Y.Z – …`, beim Snapshot „Unveröffentlicht“.

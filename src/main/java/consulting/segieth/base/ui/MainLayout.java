@@ -274,7 +274,8 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
             nav.addItem(suggestionsItem);
             nav.addItem(new SideNavItem("KI-Einstellungen", AiSettingsView.class, new Icon(VaadinIcon.MAGIC)));
         }
-        if (updates != null) {
+        // nur für Admins: wer Updates lädt und VFS neu startet, entscheidet der Admin
+        if (updates != null && currentUser.get().isPresent() && AdminView.isAdmin()) {
             updatesItem = new SideNavItem("Updates", UpdateView.class, new Icon(VaadinIcon.DOWNLOAD));
             nav.addItem(updatesItem);
         }
