@@ -10,6 +10,15 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **⚙ Administration** (unten im Menü, nur für Admins): Reiter „👥 Benutzer“ mit allen Benutzern (sperren,
+  entsperren, Rolle Admin oder Benutzer) und „🔑 Anmeldung (OAuth-Provider)“ mit Google, GitHub, GitLab,
+  Microsoft und weiteren: Status, Client-ID und Herkunft sehen, Client-ID und Secret eintragen, ändern oder
+  entfernen. Beides kommt aus witch-auth. In der Windows-App landen eingetragene Provider in
+  `%USERPROFILE%\.vfs\config\oauth-credentials.properties` (nie in git) und reichen auch ohne eingebauten
+  Login zum Starten.
+
 ## 1.1.1 – 2026-12-18
 
 Vor dem KI-Lauf sehen, was hinausgehen würde, doppelt aufgenommene Ordner zusammenführen und
