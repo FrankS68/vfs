@@ -10,12 +10,21 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **⚙ Administration** (unten im Menü, nur für Admins): Reiter „👥 Benutzer“ mit allen Benutzern (sperren,
+  entsperren, Rolle Admin oder Benutzer) und „🔑 Anmeldung (OAuth-Provider)“ mit Google, GitHub, GitLab,
+  Microsoft und weiteren: Status, Client-ID und Herkunft sehen, Client-ID und Secret eintragen, ändern oder
+  entfernen. Beides kommt aus witch-auth. In der Windows-App landen eingetragene Provider in
+  `%USERPROFILE%\.vfs\config\oauth-credentials.properties` (nie in git) und reichen auch ohne eingebauten
+  Login zum Starten.
+
 ### Geändert
 
-- **Ohne Anmeldung nur aus dem Heimnetz:** Lesen ohne Login geht nur noch, wenn VFS über eine interne Adresse
-  aufgerufen wird (etwa `spiekeroog.fritz.box` oder `192.168.178.x`) und die Verbindung aus dem Heimnetz kommt.
-  Über eine öffentliche Domain wie `computer.segieth.cologne` führt jede Seite zur Anmeldung. Weitere interne
-  Namen mit `vfs.anonym.hosts`, ganz abschalten mit `vfs.anonym.nur-heimnetz=false`.
+- **Nur aus dem Heimnetz erreichbar:** VFS antwortet nur noch, wenn es über eine interne Adresse aufgerufen
+  wird (etwa `spiekeroog.fritz.box` oder `192.168.178.x`) und die Verbindung aus dem Heimnetz kommt. Von außen,
+  etwa über `computer.segieth.cologne`, gibt es „Kein Zugriff“, auch nicht mit Anmeldung. Weitere interne Namen
+  mit `vfs.zugriff.hosts`, abschalten mit `vfs.zugriff.nur-heimnetz=false`.
 
 ## 1.1.1 – 2026-12-18
 

@@ -35,6 +35,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import com.vaadin.flow.router.RouterLink;
 
 import consulting.segieth.ExplorerIntegration;
+import consulting.segieth.admin.AdminView;
 import consulting.segieth.changelog.ChangelogView;
 import consulting.segieth.update.UpdateService.State;
 import consulting.segieth.update.UpdateView;
@@ -71,10 +72,14 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
             }
         });
         RouterLink changelog = createChangelogLink();
+        // nur für Admins: Benutzer und OAuth-Provider (Bausteine aus witch-auth)
+        RouterLink admin = currentUser.get().isPresent() && AdminView.isAdmin() ? createAdminLink() : null;
+        RouterLink first = admin != null ? admin : changelog;
         if (explorerIntegration.getIfAvailable() == null || !explorerIntegration.getIfAvailable().isAvailable()) {
             // sonst schiebt schon der Explorer-Schalter alles Weitere nach unten
-            changelog.getStyle().set("margin-top", "auto");
+            first.getStyle().set("margin-top", "auto");
         }
+        if (admin != null) addToDrawer(admin);
         addToDrawer(changelog);
         addToNavbar(createNavbar());
     }
@@ -165,6 +170,15 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         link.getStyle()
                 .set("font-size", "var(--lumo-font-size-s)")
                 .set("padding", "var(--lumo-space-s) var(--lumo-space-m) var(--lumo-space-m)");
+        return link;
+    }
+
+    /** Klein unten im Menü, über „Änderungen“: Administration (nur Admins). */
+    private RouterLink createAdminLink() {
+        RouterLink link = new RouterLink("⚙ Administration", AdminView.class);
+        link.getStyle()
+                .set("font-size", "var(--lumo-font-size-s)")
+                .set("padding", "var(--lumo-space-s) var(--lumo-space-m) 0");
         return link;
     }
 
