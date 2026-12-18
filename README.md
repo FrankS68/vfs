@@ -58,8 +58,8 @@ Wichtige Regeln:
   Häkchen „öffentlich“. Ein zweiter Lauf vergibt nichts doppelt, von Hand vergebene Tags bleiben.
   Die Ortsliste erzeugt `scripts/orte-aktualisieren.sh` neu.
 - **KI-Vorschläge** („bring your own API“, angemeldet): Ein Sprachmodell mit Bildverständnis schlägt
-  Tags vor, bevorzugt aus den vorhandenen. Jeder Benutzer trägt unter „KI-Einstellungen“ (Knopf oben in
-  der Galerie) seinen eigenen Anbieter ein: Mistral, OpenAI, OpenRouter oder jeder andere mit
+  Tags vor, bevorzugt aus den vorhandenen. Jeder Benutzer trägt unter „KI-Einstellungen“ (im Menü unter
+  „FileSystem Tree“) seinen eigenen Anbieter ein: Mistral, OpenAI, OpenRouter oder jeder andere mit
   OpenAI-kompatibler Schnittstelle
   (`…/v1/chat/completions`), auch ein lokales Ollama oder LM Studio ohne Schlüssel.
   - Starten: Kontextmenü eines Ordners im Tree („✨ KI-Vorschläge holen …“) oder ausgewählte Bilder in
@@ -242,7 +242,8 @@ Beim ersten Start ist die Datenbank leer; Dateisysteme legt man unter „FileSys
 
 ### Updates
 
-Unten im Seitenmenü stehen die laufende Version und der Update-Kanal:
+Die Seite „Updates“ (im Menü, nur in der Windows-App; „neu“ bzw. „Neustart“ daneben, wenn ein
+Update bereitliegt) zeigt die laufende Version und den Update-Kanal:
 
 | Kanal | Woher |
 |---|---|

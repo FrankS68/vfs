@@ -23,17 +23,25 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 - **Tags an Ordnern gelten für alles darin**, auch in Unterordnern, in Galerie und Triage nach Tag.
 - **Filter „Nur ohne Tags“** in der Galerie, um gezielt den Rest abzuarbeiten.
 - **KI-Vorschläge mit eigenem Zugang:** Ein Sprachmodell mit Bildverständnis schlägt Tags vor, bevorzugt
-  aus den vorhandenen. In den KI-Einstellungen (Knopf oben in der Galerie) trägt jeder seinen Anbieter und
+  aus den vorhandenen. In den KI-Einstellungen (im Menü unter „FileSystem Tree“) trägt jeder seinen Anbieter und
   Schlüssel ein (Mistral, OpenAI, OpenRouter, jeder OpenAI-kompatible Dienst oder ein lokales Ollama), mit
   „Verbindung testen“.
   Starten über das Kontextmenü eines Ordners oder für ausgewählte Bilder in der Galerie; „Stoppen“ hält
   den Lauf an. Vergeben wird erst nach dem Prüfen: „✨ Vorschläge prüfen“ zeigt pro Tag die Bilder, was
   nicht passt, wird abgehakt und verworfen. Im Bilddialog lassen sich Vorschläge einzeln übernehmen.
 
+### Geändert
+
+- **Eigene Seite „Updates“** im Menü (nur in der Windows-App) statt des Update-Teils unten im Seitenmenü;
+  „neu“ bzw. „Neustart“ am Menüeintrag zeigt, wenn ein Update bereitliegt.
+- **„KI-Einstellungen“ im Menü** unter „FileSystem Tree“, für angemeldete Benutzer.
+
 ### Behoben
 
 - Enter im Tag-Dialog startete auch die Suche der Galerie und hob dabei die Auswahl auf; die Pfeiltasten
   blätterten beim Tippen im Tag-Dialog im Bild darunter weiter.
+- Das Profilbild in der Kopfzeile blieb oft ein kaputtes Bild: Google liefert es an localhost nicht aus.
+  VFS holt es jetzt selbst; klappt das nicht, stehen dort die Initialen.
 - Updates: War ein Update schon geladen, aber VFS noch nicht neu gestartet, fand „Nach Updates suchen“
   keine neuere Version mehr; nur ein Wechsel des Kanals half. Jetzt sucht ↻ neben dem Knopf auch dann,
   und eine neuere Version löst die geladene ab.
