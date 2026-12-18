@@ -18,6 +18,18 @@ public class FileSystem extends FileNode {
     @Column(name = "trash_path")
     private String trashPath;
 
+    /** Infos (Tags, Bewertungen, Sperren …) über das Laufwerk mit anderen Rechnern abgleichen. */
+    @Column(name = "drive_info", nullable = false, columnDefinition = "boolean default false not null")
+    private boolean driveInfo;
+
+    public boolean isDriveInfo() {
+        return driveInfo;
+    }
+
+    public void setDriveInfo(boolean driveInfo) {
+        this.driveInfo = driveInfo;
+    }
+
     public String getTrashPath() {
         return trashPath;
     }

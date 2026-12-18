@@ -41,6 +41,14 @@ public class AiAnalysis {
 
     public Long getFileNodeId() { return fileNodeId; }
     public String getModel() { return model; }
+    public String getUserId() { return userId; }
+    public LocalDateTime getAnalyzedAt() { return analyzedAt; }
+
+    /** Stand von einem anderen Rechner übernehmen. */
+    public void restore(String model, LocalDateTime analyzedAt) {
+        this.model = model;
+        this.analyzedAt = analyzedAt;
+    }
     public void renew(String model) {
         this.model = model;
         this.analyzedAt = LocalDateTime.now();

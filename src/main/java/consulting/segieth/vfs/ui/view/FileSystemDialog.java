@@ -57,6 +57,12 @@ public class FileSystemDialog extends Dialog {
         descField.setWidthFull();
         descField.setValue(existing != null && existing.getDescription() != null ? existing.getDescription() : "");
 
+        Checkbox driveInfo = new Checkbox("Mit anderen Rechnern abgleichen");
+        driveInfo.setValue(existing != null && existing.isDriveInfo());
+        driveInfo.setHelperText("Für ein Netzlaufwerk, das VFS auch auf anderen Rechnern kennt: Tags, Bewertungen, "
+                + "KI-Sperren usw. gelten dann überall. Die Änderungen laufen über den versteckten Ordner .vfs "
+                + "auf dem Laufwerk.");
+
         Button saveBtn = new Button(isNew ? "Anlegen" : "Speichern");
         saveBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         saveBtn.addClickListener(e -> {
@@ -70,9 +76,14 @@ public class FileSystemDialog extends Dialog {
             try {
                 if (isNew) {
                     created = fsService.create(name, name, "system", address, descField.getValue(), null);
+                    if (driveInfo.getValue() && !created.isDriveInfo()) {
+                        fsService.save(created.getId(), name, name, created.getAddress(), descField.getValue(),
+                                trashField.getValue(), null, true);
+                        created.setDriveInfo(true);
+                    }
                 } else {
                     fsService.save(existing.getId(), name, name, address, descField.getValue(),
-                            trashField.getValue(), null);
+                            trashField.getValue(), null, driveInfo.getValue());
                 }
                 close();
                 onSave.run();
@@ -92,7 +103,7 @@ public class FileSystemDialog extends Dialog {
         footer.setJustifyContentMode(JustifyContentMode.END);
         footer.setWidthFull();
 
-        VerticalLayout content = new VerticalLayout(heading, nameField, addressField, trashField, descField, footer);
+        VerticalLayout content = new VerticalLayout(heading, nameField, addressField, trashField, descField, driveInfo, footer);
         content.setPadding(false);
         content.setSpacing(true);
         add(content);

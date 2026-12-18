@@ -43,6 +43,12 @@ public class AiLock {
         this.lockedBy = lockedBy;
     }
 
+    /** Stand von einem anderen Rechner übernehmen. */
+    public AiLock(String system, String address, String lockedBy, LocalDateTime lockedAt) {
+        this(system, address, lockedBy);
+        this.lockedAt = lockedAt;
+    }
+
     public Long getId() { return id; }
     public String getSystem() { return system; }
     public String getAddress() { return address; }

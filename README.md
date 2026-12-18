@@ -28,6 +28,16 @@ Wichtige Regeln:
 - **Anmeldung:** Lesen geht ohne Login (Tree, Gallery, Image List), ändernde Aktionen, Triage,
   Duplikate und die FileSystem-Liste nur angemeldet. Der erste Login mit
   `witch-auth.first-admin-email` wird Admin.
+- **Mehrere Rechner, ein Netzlaufwerk:** Ist im Dialog eines Dateisystems „Mit anderen Rechnern
+  abgleichen“ an, gleicht VFS Tags, Bewertungen, KI-Sperren, Gesichter und KI-Vorschläge über den
+  versteckten Ordner `.vfs` im Wurzelordner des Laufwerks ab. Jeder Rechner schreibt nur seine eigenen
+  Änderungen in `.vfs/<rechner>.properties` (Pfade relativ zum Laufwerk, daher egal ob `P:\` oder
+  `\\nas\fotos`) und merkt sich dort, wie weit er die anderen gelesen hat; was alle gelesen haben,
+  löscht er wieder. Bei Widersprüchen gewinnt die jüngere Änderung. Ein neuer Rechner bekommt einmal den
+  vollständigen Stand der anderen zum Zusammenführen; wer über 30 Tage nicht da war, ebenso. Änderungen an
+  Dateien, die ein Rechner noch nie eingelesen hat, übernimmt er beim Aufklappen des Ordners.
+  Takt: `vfs.laufwerksinfos.takt` (eigene Änderungen schreiben, Standard 5 s) und
+  `vfs.laufwerksinfos.pruefen` (nach fremden sehen, Standard 30 s).
 - **Nur im Heimnetz:** VFS antwortet nur, wenn die Adresse im
   Browser intern ist (interne IP, `localhost`, Name ohne Punkt, `*.fritz.box`, `*.local`,
   `*.lan`, `*.home.arpa`, `*.internal` oder aus `vfs.zugriff.hosts`) und die Verbindung aus dem

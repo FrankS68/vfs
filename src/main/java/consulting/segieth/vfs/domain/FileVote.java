@@ -60,4 +60,11 @@ public class FileVote {
     public Vote getVote() { return vote; }
     public void setVote(Vote vote) { this.vote = vote; this.votedAt = LocalDateTime.now(); }
     public LocalDateTime getVotedAt() { return votedAt; }
+
+    /** Stand von einem anderen Rechner übernehmen. */
+    public void restore(Vote vote, LocalDateTime votedAt, String userName) {
+        this.vote = vote;
+        this.votedAt = votedAt;
+        if (userName != null && !userName.isBlank()) this.userName = userName;
+    }
 }

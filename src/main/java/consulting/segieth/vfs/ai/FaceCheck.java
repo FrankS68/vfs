@@ -42,6 +42,12 @@ public class FaceCheck {
         this.score = score;
     }
 
+    /** Stand von einem anderen Rechner übernehmen. */
+    public FaceCheck(Long fileNodeId, boolean face, float score, LocalDateTime checkedAt) {
+        this(fileNodeId, face, score);
+        this.checkedAt = checkedAt;
+    }
+
     public Long getFileNodeId() { return fileNodeId; }
     public boolean isFace() { return face; }
     public float getScore() { return score; }

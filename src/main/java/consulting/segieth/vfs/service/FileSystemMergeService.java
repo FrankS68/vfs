@@ -1,5 +1,7 @@
 package consulting.segieth.vfs.service;
 
+import consulting.segieth.vfs.drive.DriveInfoChanges;
+
 import java.nio.file.NoSuchFileException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -55,12 +57,15 @@ public class FileSystemMergeService {
     private final FileNodeRepository fileNodes;
     private final FileSystemService fileSystemService;
     private final TransactionTemplate tx;
+    private final DriveInfoChanges driveInfoChanges;
 
     @PersistenceContext
     private EntityManager em;
 
     public FileSystemMergeService(FileSystemRepository fileSystems, FileNodeRepository fileNodes,
-            FileSystemService fileSystemService, PlatformTransactionManager transactionManager) {
+            FileSystemService fileSystemService, PlatformTransactionManager transactionManager,
+            DriveInfoChanges driveInfoChanges) {
+        this.driveInfoChanges = driveInfoChanges;
         this.fileSystems = fileSystems;
         this.fileNodes = fileNodes;
         this.fileSystemService = fileSystemService;
@@ -237,6 +242,8 @@ public class FileSystemMergeService {
         });
         em.clear();
         Result result = new Result(inner.getName(), outer.getName(), pairs.size(), movers.size(), !sameFolder);
+        // umgezogene Infos per Massen-Update: das Laufwerk einmal ganz abgleichen
+        driveInfoChanges.full(outer.getSystem());
         log.info("{} ({}) in {} ({}) eingehängt: {} zusammengeführt, {} umgezogen", inner.getSystem(),
                 inner.getAddress(), outer.getSystem(), outer.getAddress(), result.merged(), result.moved());
         return result;

@@ -1,5 +1,8 @@
 package consulting.segieth.vfs.ai;
 
+import consulting.segieth.vfs.drive.DriveInfoChanges;
+import consulting.segieth.vfs.drive.DriveInfoFile;
+
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -106,6 +109,7 @@ public class AiSuggestionService {
     private final FaceDetector faces;
     private final FaceCheckRepository faceChecks;
     private final TransactionTemplate tx;
+    private final DriveInfoChanges driveInfoChanges;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile boolean cancelRequested;
     private VisionClient client = new VisionClient();
@@ -117,7 +121,8 @@ public class AiSuggestionService {
                                AiAnalysisRepository analyses, ImageRepository images, FileNodeRepository fileNodes,
                                TagRepository tagRepository, TagService tagService,
                                AiLockRepository locks, FaceDetector faces, FaceCheckRepository faceChecks,
-                               PlatformTransactionManager transactionManager) {
+                               PlatformTransactionManager transactionManager, DriveInfoChanges driveInfoChanges) {
+        this.driveInfoChanges = driveInfoChanges;
         this.settingsRepository = settingsRepository;
         this.suggestions = suggestions;
         this.analyses = analyses;
@@ -658,6 +663,7 @@ public class AiSuggestionService {
         Tag tag = ensureTag(path, userId, isPublic);
         int added = tagService.addTagToAll(fileNodes.findAllById(fileIds), tag);
         suggestions.deleteFor(userId, path, fileIds);
+        fileIds.forEach(id -> driveInfoChanges.part(id, DriveInfoFile.SUGGESTIONS + userId));
         return added;
     }
 
@@ -665,6 +671,7 @@ public class AiSuggestionService {
     @Transactional
     public int reject(String userId, String path, Collection<Long> fileIds) {
         if (fileIds.isEmpty()) return 0;
+        fileIds.forEach(id -> driveInfoChanges.part(id, DriveInfoFile.SUGGESTIONS + userId));
         return suggestions.setStatus(userId, path, fileIds, Status.REJECTED);
     }
 

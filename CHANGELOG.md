@@ -12,6 +12,14 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ### Neu
 
+- **Mehrere Rechner, ein Netzlaufwerk:** Mit „Mit anderen Rechnern abgleichen“ im Dialog eines Dateisystems
+  (✎ oder +) gelten Tags, Bewertungen, KI-Sperren, Gesichter und KI-Vorschläge auf jedem Rechner, auf dem
+  VFS das Laufwerk kennt. Dafür schreibt jeder Rechner nur seine Änderungen in eine eigene kleine Datei im
+  versteckten Ordner `.vfs` des Laufwerks, die anderen übernehmen sie in ihre Datenbank. Was alle gelesen
+  haben, fliegt wieder raus. Wer zuletzt geändert hat, gewinnt. Ein Rechner, der neu dazukommt, bekommt
+  einmal den vollständigen Stand der anderen, und beide Stände werden zusammengeführt. Auf dem zweiten
+  Rechner reicht es, das Laufwerk aufzunehmen: Liegt dort schon `.vfs`, ist der Abgleich gleich an.
+  Benutzer erkennt VFS am Login (z. B. dasselbe Google-Konto auf allen Rechnern).
 - **⚙ Administration** (unten im Menü, nur für Admins): Reiter „👥 Benutzer“ mit allen Benutzern (sperren,
   entsperren, Rolle Admin oder Benutzer) und „🔑 Anmeldung (OAuth-Provider)“ mit Google, GitHub, GitLab,
   Microsoft und weiteren: Status, Client-ID und Herkunft sehen, Client-ID und Secret eintragen, ändern oder
