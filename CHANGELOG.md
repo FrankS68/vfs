@@ -10,6 +10,11 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+## 1.1.0 – 2026-12-18
+
+Verschlagworten im großen Stil: automatisch aus den Metadaten, viele Dateien auf einmal und mit
+KI-Vorschlägen über den eigenen Zugang, mit Gesichtsschutz und Sperren für private Ordner.
+
 ### Neu
 
 - **Automatisch verschlagworten** (Kontextmenü im Tree): Bilder, Videos und Musik eines Ordners
