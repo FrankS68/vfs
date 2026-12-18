@@ -10,6 +10,11 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+## 1.2.0 – 2026-12-18
+
+Hilfe und Wünsche direkt aus VFS, ein Netzlaufwerk auf mehreren Rechnern, Administration im Menü
+und VFS nur noch aus dem Heimnetz erreichbar.
+
 ### Neu
 
 - **„❓ Wie geht das?“** oben rechts: Hilfe zu allem, was VFS kann, mit Suche. Zuerst stehen die Themen
