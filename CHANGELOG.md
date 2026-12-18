@@ -26,6 +26,12 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 - „🙂 Mit Gesicht“ zeigt alle Bilder, auf denen VFS ein Gesicht gefunden hat, für alle Benutzer (wie die Sperren),
   auch aus „Nur prüfen“.
 
+### Behoben
+
+- **KI-Vorschläge mit Reasoning-Modellen** (etwa bei Mistral): Lehnt der Anbieter eine Angabe wie `temperature`
+  ab („temperature is controlled by reasoning_effort for this model“), fragt VFS ohne sie noch einmal und merkt
+  sich das für dieses Modell. Die Antwort darf länger sein, damit das Nachdenken des Modells sie nicht abschneidet.
+
 ## 1.1.0 – 2026-12-18
 
 Verschlagworten im großen Stil: automatisch aus den Metadaten, viele Dateien auf einmal und mit

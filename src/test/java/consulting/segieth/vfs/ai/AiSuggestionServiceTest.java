@@ -178,6 +178,22 @@ class AiSuggestionServiceTest {
     }
 
     @Test
+    void reasoningModellOhneTemperature() throws Exception {
+        FileSystem fs = medien();
+        server.then(400, "{\"object\":\"error\",\"message\":\"temperature is controlled by reasoning_effort for this model; omit it\"}")
+              .always(200, FakeAiServer.completion("{\"tags\":[\"Boot\"]}"));
+
+        RunResult result = ai.suggest(ai.candidates(fs, USER, false), USER, p -> {});
+
+        assertNull(result.abortReason(), result.abortReason());
+        assertEquals(2, result.asked());
+        assertEquals(3, server.requests.size(), "einmal abgelehnt, dann ohne temperature");
+        assertTrue(server.requests.get(0).body().contains("\"temperature\""));
+        assertFalse(server.requests.get(1).body().contains("temperature"));
+        assertFalse(server.requests.get(2).body().contains("temperature"), "für dieses Modell gemerkt");
+    }
+
+    @Test
     void modellOhneBildverstaendnisBrichtAb() throws Exception {
         FileSystem fs = medien();
         server.always(400, "{\"error\":{\"message\":\"This model does not support image input\"}}");

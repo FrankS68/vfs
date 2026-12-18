@@ -7,7 +7,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.jspecify.annotations.Nullable;
 
@@ -52,8 +57,16 @@ public class VisionClient {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /** Optionale Angaben, die nicht jedes Modell annimmt (z. B. Reasoning-Modelle bei Mistral oder OpenAI). */
+    static final List<String> OPTIONAL_PARAMS = List.of("temperature", "max_tokens");
+
+    /** Reicht auch Reasoning-Modellen, die einen Teil davon zum „Nachdenken“ brauchen. */
+    static final int MAX_TOKENS = 2000;
+
     private final HttpClient http;
     private final Duration timeout;
+    /** Pro Adresse und Modell: Angaben, die der Anbieter abgelehnt hat und die VFS deshalb weglässt. */
+    private final Map<String, Set<String>> rejectedParams = new ConcurrentHashMap<>();
 
     public VisionClient() {
         this(HttpClient.newBuilder()
@@ -67,12 +80,40 @@ public class VisionClient {
         this.timeout = timeout;
     }
 
-    /** Schickt Anweisung, Frage und ein JPEG; liefert den Antworttext des Modells. */
+    /**
+     * Schickt Anweisung, Frage und ein JPEG; liefert den Antworttext des Modells. Lehnt der Anbieter
+     * eine optionale Angabe ab („temperature is controlled by reasoning_effort for this model“),
+     * fragt VFS ohne sie noch einmal und lässt sie für dieses Modell künftig weg.
+     */
     public String ask(AiConfig config, String system, String question, byte[] jpeg) {
+        Set<String> omit = rejectedParams.computeIfAbsent(config.endpoint() + " " + config.model().strip(),
+                k -> ConcurrentHashMap.newKeySet());
+        while (true) {
+            try {
+                return askOnce(config, system, question, jpeg, omit);
+            } catch (AiException e) {
+                String param = e.kind() == AiException.Kind.REJECTED ? rejectedParam(e.getMessage(), omit) : null;
+                if (param == null) throw e;
+                omit.add(param);
+            }
+        }
+    }
+
+    /** Die optionale Angabe, um die es in der Fehlermeldung geht und die noch mitgeschickt wird, sonst {@code null}. */
+    static @Nullable String rejectedParam(@Nullable String message, Set<String> omitted) {
+        if (message == null) return null;
+        String m = message.toLowerCase(Locale.ROOT);
+        for (String p : OPTIONAL_PARAMS) {
+            if (!omitted.contains(p) && m.contains(p)) return p;
+        }
+        return null;
+    }
+
+    private String askOnce(AiConfig config, String system, String question, byte[] jpeg, Set<String> omit) {
         HttpRequest.Builder request = HttpRequest.newBuilder(endpointUri(config))
                 .timeout(timeout)
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body(config, system, question, jpeg)));
+                .POST(HttpRequest.BodyPublishers.ofString(body(config, system, question, jpeg, omit)));
         if (config.apiKey() != null && !config.apiKey().isBlank()) {
             request.header("Authorization", "Bearer " + config.apiKey().strip());
         }
@@ -102,10 +143,14 @@ public class VisionClient {
     }
 
     static String body(AiConfig config, String system, String question, byte[] jpeg) {
+        return body(config, system, question, jpeg, Set.of());
+    }
+
+    static String body(AiConfig config, String system, String question, byte[] jpeg, Set<String> omit) {
         ObjectNode body = JSON.createObjectNode();
         body.put("model", config.model().strip());
-        body.put("temperature", 0.2);
-        body.put("max_tokens", 400);
+        if (!omit.contains("temperature")) body.put("temperature", 0.2);
+        if (!omit.contains("max_tokens")) body.put("max_tokens", MAX_TOKENS);
         ArrayNode messages = body.putArray("messages");
         messages.addObject().put("role", "system").put("content", system);
         ObjectNode user = messages.addObject();
