@@ -8,7 +8,8 @@ import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.avatar.Avatar;
+import com.vaadin.flow.component.avatar.AvatarVariant;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -21,6 +22,8 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.sidenav.SideNavItem;
 import com.vaadin.flow.dom.Style;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
@@ -33,7 +36,9 @@ import com.vaadin.flow.router.RouterLink;
 
 import consulting.segieth.ExplorerIntegration;
 import consulting.segieth.changelog.ChangelogView;
-import consulting.segieth.update.UpdatePanel;
+import consulting.segieth.update.UpdateService.State;
+import consulting.segieth.update.UpdateView;
+import consulting.segieth.vfs.ui.view.AiSettingsView;
 import consulting.segieth.vfs.ui.view.FileSystemTreeView;
 import consulting.segieth.update.UpdateService;
 import de.witchcafe.auth.CurrentUser;
@@ -41,24 +46,23 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 
 @Layout
 @AnonymousAllowed // lesen ohne Anmeldung, ändernde Aktionen nur angemeldet
-public final class MainLayout extends AppLayout {
+public final class MainLayout extends AppLayout implements AfterNavigationObserver {
 
     private final CurrentUser currentUser;
+    private final UpdateService updates;
+    private SideNavItem updatesItem;
 
     MainLayout(CurrentUser currentUser, ObjectProvider<ExplorerIntegration> explorerIntegration,
             ObjectProvider<UpdateService> updateService) {
         this.currentUser = currentUser;
+        UpdateService u = updateService.getIfAvailable();
+        this.updates = u != null && u.isAvailable() ? u : null;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
         // nur in VFS.exe / VFS-java.cmd unter Windows (Profil desktop)
         explorerIntegration.ifAvailable(explorer -> {
             if (explorer.isAvailable()) {
                 addToDrawer(createExplorerToggle(explorer));
-            }
-        });
-        updateService.ifAvailable(updates -> {
-            if (updates.isAvailable()) {
-                addToDrawer(new UpdatePanel(updates));
             }
         });
         RouterLink changelog = createChangelogLink();
@@ -179,16 +183,15 @@ public final class MainLayout extends AppLayout {
 
         currentUser.get().ifPresent(user -> {
             // Avatar
+            // Initialen, darüber das Profilbild, das VFS selbst holt: direkt vom Browser
+            // aus liefert Google es an localhost oft nicht aus (kaputtes Bild mit Alt-Text)
+            Avatar avatar = new Avatar(user.getPreferredUsername());
             String pictureUrl = user.getPictureUrl();
             if (pictureUrl != null && !pictureUrl.isBlank()) {
-                Image avatar = new Image(pictureUrl, user.getPreferredUsername());
-                avatar.setWidth("32px");
-                avatar.setHeight("32px");
-                avatar.getStyle()
-                        .set("border-radius", "50%")
-                        .set("object-fit", "cover");
-                right.add(avatar);
+                avatar.setImageHandler(AvatarImages.handler(pictureUrl));
             }
+            avatar.addThemeVariants(AvatarVariant.LUMO_SMALL);
+            right.add(avatar);
 
             Span userName = new Span(user.getPreferredUsername());
             userName.getStyle()
@@ -247,7 +250,28 @@ public final class MainLayout extends AppLayout {
         var nav = new SideNav();
         nav.addClassNames(LumoUtility.Margin.Horizontal.MEDIUM);
         MenuConfiguration.getMenuEntries().forEach(entry -> nav.addItem(createSideNavItem(entry)));
+        if (currentUser.get().isPresent()) {
+            nav.addItem(new SideNavItem("KI-Einstellungen", AiSettingsView.class, new Icon(VaadinIcon.MAGIC)));
+        }
+        if (updates != null) {
+            updatesItem = new SideNavItem("Updates", UpdateView.class, new Icon(VaadinIcon.DOWNLOAD));
+            nav.addItem(updatesItem);
+        }
         return nav;
+    }
+
+    /** „Updates“ im Menü: Hinweis, wenn eines bereitliegt (die Prüfung beim Start läuft im Hintergrund). */
+    @Override
+    public void afterNavigation(AfterNavigationEvent event) {
+        if (updatesItem == null) return;
+        State state = updates.status().state();
+        if (state == State.VERFUEGBAR || state == State.BEREIT) {
+            Span badge = new Span(state == State.BEREIT ? "Neustart" : "neu");
+            badge.getElement().getThemeList().add("badge success small pill");
+            updatesItem.setSuffixComponent(badge);
+        } else {
+            updatesItem.setSuffixComponent(null);
+        }
     }
 
     private SideNavItem createSideNavItem(MenuEntry menuEntry) {

@@ -225,16 +225,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         }).open());
         aiReviewBtn.setVisible(false);
 
-        Button aiSettingsBtn = new Button("KI-Einstellungen", new Icon(VaadinIcon.COG));
-        aiSettingsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        aiSettingsBtn.getElement().setAttribute("title",
-                "Anbieter, Modell und eigenen API-Schlüssel für die KI-Vorschläge eintragen");
-        aiSettingsBtn.addClickListener(e -> new AiSettingsDialog(aiService, userId(), () ->
-                Notification.show("KI-Einstellungen gespeichert", 2000, Notification.Position.BOTTOM_START)
-                        .addThemeVariants(NotificationVariant.LUMO_SUCCESS)).open());
-        aiSettingsBtn.setVisible(canEdit);
-
-        HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton, untaggedOnly, selectAllBtn, aiReviewBtn, aiSettingsBtn);
+        HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton, untaggedOnly, selectAllBtn, aiReviewBtn);
         searchBar.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         searchBar.setWidthFull();
 

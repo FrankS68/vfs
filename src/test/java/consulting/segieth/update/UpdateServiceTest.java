@@ -110,6 +110,36 @@ class UpdateServiceTest {
     }
 
     @Test
+    void geladenesUpdateWirdVonNeueremAbgeloest() throws Exception {
+        veroeffentliche("snapshot", "1.0.12", 12, "snapshot", "/releases/download/snapshot/");
+        UpdateService service = service(5);
+        service.setChannel(Channel.SNAPSHOT);
+        service.check();
+        assertEquals(State.BEREIT, service.download().state());
+
+        assertEquals(State.BEREIT, service.check().state(), "nichts Neueres: es bleibt beim geladenen");
+
+        // neuer Snapshot, während VFS noch nicht neu gestartet ist
+        veroeffentliche("snapshot", "1.0.13", 13, "snapshot", "/releases/download/snapshot/");
+        Status newer = service.check();
+        assertEquals(State.VERFUEGBAR, newer.state());
+        assertEquals("Snapshot #13", newer.offer().label());
+        assertTrue(newer.message().contains("geladen ist Snapshot #12"), newer.message());
+
+        assertEquals(State.BEREIT, service.download().state());
+        assertEquals("neu 1.0.13", Files.readString(tmp.resolve("home/updates/staging/VFS/app/vfs.jar")));
+    }
+
+    @Test
+    void fehlschlagBeimPruefenVergisstDasGeladeneNicht() {
+        Status ready = new Status(State.BEREIT, info("1.0.12", 12, "snapshot"), "bereit");
+        assertEquals(ready, UpdateService.newerThanStaged(ready, new Status(State.FEHLER, null, "offline")));
+        assertEquals(ready, UpdateService.newerThanStaged(ready, new Status(State.AKTUELL, null, "aktuell")));
+        assertEquals(ready, UpdateService.newerThanStaged(ready,
+                new Status(State.VERFUEGBAR, info("1.0.12", 12, "snapshot"), "gleich")));
+    }
+
+    @Test
     void aenderungslisteDesAngebotenenUpdates() throws Exception {
         veroeffentliche("v1.2.0", "1.2.0", 10, "release", "/releases/latest/download/");
         UpdateService service = service(5);
