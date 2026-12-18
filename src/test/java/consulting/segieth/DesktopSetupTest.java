@@ -47,6 +47,16 @@ class DesktopSetupTest {
     }
 
     @Test
+    void providerAusDerAdministrationReicht() throws Exception {
+        Files.createDirectories(home.resolve("config"));
+        Files.writeString(DesktopSetup.credentialsFile(home),
+                "spring.security.oauth2.client.registration.gitlab.client-id=abc\n", StandardCharsets.ISO_8859_1);
+
+        assertEquals(DesktopSetup.Result.READY, DesktopSetup.prepare(home, false));
+        assertFalse(Files.exists(DesktopSetup.configFile(home)), "keine Vorlage nötig");
+    }
+
+    @Test
     void meldungNenntDatei() {
         Path config = DesktopSetup.configFile(home);
         String text = DesktopSetup.message(DesktopSetup.Result.CREATED, config);

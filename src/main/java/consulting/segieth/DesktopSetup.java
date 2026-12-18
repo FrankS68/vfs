@@ -72,7 +72,8 @@ final class DesktopSetup {
         Result result;
         try {
             result = prepare(home, builtIn.isPresent());
-            if (result == Result.READY && builtIn.isPresent() && !configuresGoogle(config)) {
+            if (result == Result.READY && builtIn.isPresent() && !configuresGoogle(config)
+                    && !configuresGoogle(credentialsFile(home))) {
                 googleProperties(builtIn.get()).forEach(System::setProperty);
             }
         } catch (IOException e) {
@@ -91,6 +92,11 @@ final class DesktopSetup {
         return home.resolve("config").resolve("application.properties");
     }
 
+    /** Was ein Admin unter „Administration“ einträgt (witch-auth, siehe application-desktop.properties). */
+    static Path credentialsFile(Path home) {
+        return home.resolve("config").resolve("oauth-credentials.properties");
+    }
+
     /**
      * Legt die Ordner und, falls nötig, die Vorlage an und prüft die Secrets.
      *
@@ -102,6 +108,10 @@ final class DesktopSetup {
         Path config = configFile(home);
         Files.createDirectories(config.getParent());
         if (builtInLogin) {
+            return Result.READY;
+        }
+        Path credentials = credentialsFile(home);
+        if (Files.exists(credentials) && !configuredProviders(credentials).isEmpty()) {
             return Result.READY;
         }
         if (Files.notExists(config)) {
