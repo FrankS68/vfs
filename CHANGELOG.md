@@ -19,6 +19,13 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
   `%USERPROFILE%\.vfs\config\oauth-credentials.properties` (nie in git) und reichen auch ohne eingebauten
   Login zum Starten.
 
+### Geändert
+
+- **Nur aus dem Heimnetz erreichbar:** VFS antwortet nur noch, wenn es über eine interne Adresse aufgerufen
+  wird (etwa `spiekeroog.fritz.box` oder `192.168.178.x`) und die Verbindung aus dem Heimnetz kommt. Von außen,
+  etwa über `computer.segieth.cologne`, gibt es „Kein Zugriff“, auch nicht mit Anmeldung. Weitere interne Namen
+  mit `vfs.zugriff.hosts`, abschalten mit `vfs.zugriff.nur-heimnetz=false`.
+
 ## 1.1.1 – 2026-12-18
 
 Vor dem KI-Lauf sehen, was hinausgehen würde, doppelt aufgenommene Ordner zusammenführen und
