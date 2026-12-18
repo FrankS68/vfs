@@ -57,6 +57,23 @@ Wichtige Regeln:
   Die Tags gehören dem angemeldeten Benutzer und sind privat, außer man setzt in der Rückfrage das
   Häkchen „öffentlich“. Ein zweiter Lauf vergibt nichts doppelt, von Hand vergebene Tags bleiben.
   Die Ortsliste erzeugt `scripts/orte-aktualisieren.sh` neu.
+- **KI-Vorschläge** („bring your own API“, angemeldet): Ein Sprachmodell mit Bildverständnis schlägt
+  Tags vor, bevorzugt aus den vorhandenen. Jeder Benutzer trägt unter „KI-Einstellungen“ (Knopf oben in
+  der Galerie) seinen eigenen Anbieter ein: Mistral, OpenAI, OpenRouter oder jeder andere mit
+  OpenAI-kompatibler Schnittstelle
+  (`…/v1/chat/completions`), auch ein lokales Ollama oder LM Studio ohne Schlüssel.
+  - Starten: Kontextmenü eines Ordners im Tree („✨ KI-Vorschläge holen …“) oder ausgewählte Bilder in
+    der Galerie. Die Rückfrage zeigt Anzahl und Ziel; „Stoppen“ in der Fortschrittsmeldung hält an.
+  - Pro Bild geht ein verkleinertes, richtig gedrehtes JPEG (höchstens 768 Pixel) an den Anbieter.
+    Schon angesehene Bilder fragt ein neuer Lauf nur auf Wunsch noch einmal.
+  - Vergeben wird nichts von selbst: „✨ Vorschläge prüfen“ in der Galerie zeigt die Vorschläge nach
+    Tag, mit den Bildern als Kacheln; was nicht passt, abhaken, dann übernehmen. Im Bilddialog stehen
+    die Vorschläge zum einzelnen Bild (Klick übernimmt, ✕ verwirft). Verworfenes wird nicht wieder
+    vorgeschlagen.
+  - Neue Tags kommen unter `Motiv/…`; die Metadaten-Zweige (`Datum`, `Ort`, `Kamera`, `Ordner`, `Musik`)
+    bleiben der automatischen Verschlagwortung vorbehalten.
+  - Der API-Schlüssel liegt nur in der lokalen Datenbank und wird nie wieder angezeigt; die Kosten
+    rechnet der Anbieter über den eigenen Schlüssel ab.
 - Beim Start entfernt VFS doppelte DB-Einträge (gleiche Adresse und System) und ergänzt fehlende
   Dateiattribute (Größe, Erstell- und Änderungsdatum). Videos und Musik, die ein älterer Scan als
   einfache Datei aufgenommen hat, werden dabei zu Medien (Tags und Bewertungen bleiben).
@@ -69,6 +86,7 @@ src/main/java/consulting/segieth
 ├── DesktopLauncher.java          nur Profil "desktop": Browser öffnen, zweite Instanz verhindern
 ├── base/ui                       MainLayout, ViewToolbar
 └── vfs
+    ├── ai                        KI-Vorschläge: Einstellungen, Aufruf (OpenAI-kompatibel), Vorschläge
     ├── autotag                   Automatische Verschlagwortung: Metadaten, Ordnernamen, Ortssuche
     ├── domain                    Entities und Repositories (FileNode, FileSystem, ImageFile, Tag, FileVote)
     ├── service                   Scan, Hashes, Duplikate, Verschieben, Tags, Triage, Thumbnails
