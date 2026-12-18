@@ -24,6 +24,7 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 
 import consulting.segieth.changelog.Changelog.Section;
 import consulting.segieth.update.UpdateInfo;
+import consulting.segieth.admin.AdminView;
 import consulting.segieth.update.UpdateService;
 import consulting.segieth.update.UpdateService.Installed;
 import consulting.segieth.update.UpdateService.Status;
@@ -73,7 +74,8 @@ public class ChangelogView extends VerticalLayout {
     @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
-        if (updates == null || !updates.isAvailable()) {
+        if (updates == null || !updates.isAvailable() || !AdminView.isAdmin()) {
+            // Updates sind Sache des Admins
             return;
         }
         Status status = updates.status();
@@ -107,7 +109,7 @@ public class ChangelogView extends VerticalLayout {
                     : "Für dieses Update ist keine Änderungsliste veröffentlicht."));
         }
         fresh.forEach(section -> updateBox.add(card(section, null)));
-        updateBox.add(new Span("Laden und einspielen: unten im Menü."));
+        updateBox.add(new Span("Laden und einspielen: „Updates“ im Menü."));
         updateBox.setVisible(true);
     }
 
