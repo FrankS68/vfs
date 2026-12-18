@@ -238,10 +238,13 @@ public class UpdateService {
         thread.start();
     }
 
-    /** Fragt GitHub nach einem neueren Paket im gewählten Kanal. */
+    /**
+     * Fragt GitHub nach einem neueren Paket im gewählten Kanal. Ist schon eines geladen
+     * (BEREIT), wird es nur durch ein noch neueres abgelöst; sonst bleibt es dabei.
+     */
     public Status check() {
         synchronized (this) {
-            if (status.state() == State.WIRD_GELADEN || status.state() == State.BEREIT) {
+            if (status.state() == State.WIRD_GELADEN) {
                 return status;
             }
         }
@@ -264,11 +267,26 @@ public class UpdateService {
             result = new Status(State.FEHLER, null, "unterbrochen");
         }
         synchronized (this) {
-            if (status.state() != State.WIRD_GELADEN && status.state() != State.BEREIT) {
+            if (status.state() == State.BEREIT) {
+                status = newerThanStaged(status, result);
+            } else if (status.state() != State.WIRD_GELADEN) {
                 status = result;
             }
             return status;
         }
+    }
+
+    /**
+     * Schon ein Update geladen, aber noch nicht neu gestartet: ein neueres Angebot löst es ab
+     * (der nächste Download ersetzt das geladene), sonst bleibt es beim geladenen.
+     */
+    static Status newerThanStaged(Status ready, Status checked) {
+        UpdateInfo offer = checked.offer();
+        if (checked.state() == State.VERFUEGBAR && offer != null && offer.build() > ready.offer().build()) {
+            return new Status(State.VERFUEGBAR, offer,
+                    "Update " + offer.label() + " verfügbar (geladen ist " + ready.offer().label() + ")");
+        }
+        return ready;
     }
 
     /** Das neueste Angebot mit höherer Build-Nummer als die laufende Version. */

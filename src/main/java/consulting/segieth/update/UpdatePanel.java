@@ -9,8 +9,11 @@ import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 
@@ -21,13 +24,15 @@ import consulting.segieth.update.UpdateService.Status;
 /**
  * Unten im Seitenmenü (nur VFS.exe / VFS-java.cmd unter Windows): laufende
  * Version, Kanal Release/Snapshot und je nach Zustand „Nach Updates suchen“,
- * „Update laden“ oder „Jetzt neu starten“.
+ * „Update laden“ oder „Jetzt neu starten“; daneben ↻ zum erneuten Prüfen, auch
+ * wenn schon ein Update geladen ist.
  */
 public class UpdatePanel extends VerticalLayout {
 
     private final UpdateService updates;
     private final Span statusText = new Span();
     private final Button action = new Button();
+    private final Button refresh = new Button(VaadinIcon.REFRESH.create());
 
     public UpdatePanel(UpdateService updates) {
         this.updates = updates;
@@ -51,7 +56,7 @@ public class UpdatePanel extends VerticalLayout {
             }
             try {
                 updates.setChannel(e.getValue());
-                runInBackground(updates::check);
+                runInBackground(updates::check, "prüfe …");
             } catch (IOException ex) {
                 Notification.show("Kanal nicht gespeichert: " + ex.getMessage(), 5000,
                         Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.LUMO_ERROR);
@@ -60,10 +65,22 @@ public class UpdatePanel extends VerticalLayout {
 
         statusText.getStyle().set("color", "var(--lumo-secondary-text-color)");
         action.addThemeVariants(ButtonVariant.LUMO_SMALL);
-        action.setWidthFull();
+        action.setMinWidth("0"); // teilt sich die Zeile mit ↻
         action.addClickListener(e -> onAction());
 
-        add(version, channel, statusText, action);
+        refresh.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
+        refresh.setTooltipText("Erneut nach Updates suchen");
+        refresh.setAriaLabel("Erneut nach Updates suchen");
+        refresh.addClickListener(e -> runInBackground(updates::check, "prüfe …"));
+
+        HorizontalLayout actions = new HorizontalLayout(action, refresh);
+        actions.setWidthFull();
+        actions.setSpacing(false);
+        actions.getStyle().set("gap", "var(--lumo-space-xs)");
+        actions.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
+        actions.setFlexGrow(1, action);
+
+        add(version, channel, statusText, actions);
         show(updates.status());
     }
 
@@ -76,12 +93,12 @@ public class UpdatePanel extends VerticalLayout {
     private void onAction() {
         Status status = updates.status();
         switch (status.state()) {
-            case VERFUEGBAR -> runInBackground(updates::download);
+            case VERFUEGBAR -> runInBackground(updates::download, "wird geladen …");
             case BEREIT -> restart();
             case WIRD_GELADEN -> {
                 // läuft schon
             }
-            default -> runInBackground(updates::check);
+            default -> runInBackground(updates::check, "prüfe …");
         }
     }
 
@@ -98,10 +115,11 @@ public class UpdatePanel extends VerticalLayout {
     }
 
     /** Prüfen/Laden dauert (Netz, 150 MB): im Hintergrund, Anzeige per Push. */
-    private void runInBackground(Supplier<Status> work) {
+    private void runInBackground(Supplier<Status> work, String busyText) {
         UI ui = UI.getCurrent();
         action.setEnabled(false);
-        statusText.setText(updates.status().state() == State.VERFUEGBAR ? "wird geladen …" : "prüfe …");
+        refresh.setEnabled(false);
+        statusText.setText(busyText);
         Thread thread = new Thread(() -> {
             Status result = work.get();
             try {
@@ -117,6 +135,9 @@ public class UpdatePanel extends VerticalLayout {
     private void show(Status status) {
         statusText.setText(status.message() != null ? status.message() : "");
         action.setEnabled(true);
+        // beim Laden nicht dazwischenfragen; „Nach Updates suchen“ macht ↻ sonst überflüssig
+        refresh.setEnabled(status.state() != State.WIRD_GELADEN);
+        refresh.setVisible(status.state() == State.VERFUEGBAR || status.state() == State.BEREIT);
         action.removeThemeVariants(ButtonVariant.LUMO_PRIMARY);
         switch (status.state()) {
             case VERFUEGBAR -> {

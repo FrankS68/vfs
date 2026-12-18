@@ -34,6 +34,9 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 - Enter im Tag-Dialog startete auch die Suche der Galerie und hob dabei die Auswahl auf; die Pfeiltasten
   blätterten beim Tippen im Tag-Dialog im Bild darunter weiter.
+- Updates: War ein Update schon geladen, aber VFS noch nicht neu gestartet, fand „Nach Updates suchen“
+  keine neuere Version mehr; nur ein Wechsel des Kanals half. Jetzt sucht ↻ neben dem Knopf auch dann,
+  und eine neuere Version löst die geladene ab.
 
 ## 1.0.0 – 2026-12-17
 

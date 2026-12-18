@@ -255,6 +255,8 @@ ohne Java), prüft die SHA-256-Prüfsumme und packt es nach `%USERPROFILE%\.vfs\
 aus. „Jetzt neu starten“ beendet VFS; ein Skript wartet darauf, kopiert das neue
 Paket über die Installation und startet VFS wieder (Protokoll:
 `.vfs\updates\update.log`). Daten und Einstellungen unter `.vfs` bleiben unberührt.
+↻ neben dem Knopf sucht erneut, auch wenn ein Update schon geladen ist: Gibt es inzwischen
+eine neuere Version, wird sie statt der geladenen angeboten.
 
 Ein offener VFS-Tab lädt sich nach dem Neustart von selbst neu; VFS öffnet dann kein zweites
 Fenster. Das gilt auch für Beenden über das Symbol im Infobereich und späteres Starten: VFS
