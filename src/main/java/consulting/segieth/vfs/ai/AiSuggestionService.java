@@ -71,6 +71,22 @@ public class AiSuggestionService {
         }
     }
 
+    /** Ergebnis von „Nur prüfen“: was ein KI-Lauf senden würde, ohne etwas zu senden. */
+    public record CheckResult(int checked, int clear, int faces, int locked, int unreadable,
+                              @Nullable String abortReason) {
+        public String summary() {
+            StringBuilder s = new StringBuilder();
+            s.append(checked).append(checked == 1 ? " Bild" : " Bilder").append(" geprüft: ")
+             .append(clear).append(" würden an die KI gehen, ")
+             .append(faces).append(" mit Gesicht bleiben hier");
+            if (locked > 0) s.append(", ").append(locked).append(" gesperrt");
+            if (unreadable > 0) s.append(", ").append(unreadable).append(" nicht lesbar (z. B. HEIC)");
+            s.append(". Nichts gesendet");
+            if (abortReason != null) s.append(". Abgebrochen: ").append(abortReason);
+            return s.toString();
+        }
+    }
+
     /** Ein vorgeschlagener Tag-Pfad mit der Zahl der Bilder; {@code exists}: den Tag gibt es schon. */
     public record PathCount(String path, long count, boolean exists) {}
 
@@ -88,6 +104,7 @@ public class AiSuggestionService {
     private final TagService tagService;
     private final AiLockRepository locks;
     private final FaceDetector faces;
+    private final FaceCheckRepository faceChecks;
     private final TransactionTemplate tx;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile boolean cancelRequested;
@@ -99,7 +116,7 @@ public class AiSuggestionService {
     public AiSuggestionService(AiSettingsRepository settingsRepository, TagSuggestionRepository suggestions,
                                AiAnalysisRepository analyses, ImageRepository images, FileNodeRepository fileNodes,
                                TagRepository tagRepository, TagService tagService,
-                               AiLockRepository locks, FaceDetector faces,
+                               AiLockRepository locks, FaceDetector faces, FaceCheckRepository faceChecks,
                                PlatformTransactionManager transactionManager) {
         this.settingsRepository = settingsRepository;
         this.suggestions = suggestions;
@@ -110,6 +127,7 @@ public class AiSuggestionService {
         this.tagService = tagService;
         this.locks = locks;
         this.faces = faces;
+        this.faceChecks = faceChecks;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -303,7 +321,24 @@ public class AiSuggestionService {
      */
     @Transactional(readOnly = true)
     public List<ImageFile> heldBackForFaces(String userId) {
-        return unlockedImages(analyses.findIdsByModel(userId, FACE_MARK));
+        Set<Long> ids = new LinkedHashSet<>(analyses.findIdsByModel(userId, FACE_MARK));
+        ids.addAll(faceChecks.findIdsByFace(true));
+        return unlockedImages(new ArrayList<>(ids));
+    }
+
+    /**
+     * Was ein KI-Lauf dieses Benutzers senden würde: geprüft („Nur prüfen“ oder ein früherer Lauf),
+     * kein Gesicht, nicht gesperrt und von ihm noch nicht an die KI geschickt.
+     */
+    @Transactional(readOnly = true)
+    public List<ImageFile> wouldBeSent(String userId) {
+        List<Long> clear = faceChecks.findIdsByFace(false);
+        if (clear.isEmpty()) return List.of();
+        Set<Long> analyzed = new HashSet<>();
+        for (int i = 0; i < clear.size(); i += 1000) {
+            analyzed.addAll(analyses.findAnalyzedIds(userId, clear.subList(i, Math.min(clear.size(), i + 1000))));
+        }
+        return unlockedImages(clear.stream().filter(id -> !analyzed.contains(id)).toList());
     }
 
     /**
@@ -351,6 +386,77 @@ public class AiSuggestionService {
         } finally {
             running.set(false);
         }
+    }
+
+    /**
+     * „Nur prüfen“: Sperren und Gesichter für die Bilder feststellen, ohne etwas zu senden.
+     * Das Ergebnis der Gesichtserkennung bleibt gespeichert; der spätere Lauf nutzt es.
+     *
+     * @throws IllegalStateException wenn schon ein Lauf läuft
+     */
+    public CheckResult check(List<Long> imageIds, Consumer<String> progress) {
+        if (!running.compareAndSet(false, true)) throw new IllegalStateException("Es läuft schon ein KI-Lauf");
+        cancelRequested = false;
+        int checked = 0, clear = 0, withFaces = 0, lockedCount = 0, unreadable = 0;
+        try {
+            int total = imageIds.size();
+            for (int i = 0; i < total; i++) {
+                if (cancelRequested) {
+                    return new CheckResult(checked, clear, withFaces, lockedCount, unreadable, STOPPED);
+                }
+                progress.accept("prüfe " + (i + 1) + " / " + total + " Bilder …");
+                Optional<ImageFile> found = images.findById(imageIds.get(i));
+                if (found.isEmpty() || !found.get().isPicture()) continue;
+                ImageFile image = found.get();
+                if (lockFor(image.getSystem(), image.getAddress()) != null) {
+                    lockedCount++;
+                    continue;
+                }
+                Boolean face = knownFace(image.getId());
+                if (face == null) {
+                    java.awt.image.BufferedImage preview;
+                    try {
+                        preview = PreviewImage.load(image.getPath());
+                    } catch (Exception e) {
+                        preview = null;
+                    }
+                    if (preview == null) {
+                        unreadable++;
+                        continue;
+                    }
+                    try {
+                        face = detectFace(image.getId(), preview);
+                    } catch (FaceDetector.UnavailableException e) {
+                        log.warn(e.getMessage(), e);
+                        return new CheckResult(checked, clear, withFaces, lockedCount, unreadable, e.getMessage());
+                    }
+                }
+                checked++;
+                if (face) withFaces++; else clear++;
+            }
+            CheckResult result = new CheckResult(checked, clear, withFaces, lockedCount, unreadable, null);
+            log.info("KI-Vorabprüfung: {}", result.summary());
+            return result;
+        } finally {
+            running.set(false);
+        }
+    }
+
+    /** Gespeichertes Ergebnis der Gesichtserkennung, sonst {@code null}. */
+    private @Nullable Boolean knownFace(Long fileId) {
+        return faceChecks.findByFileNodeId(fileId).map(FaceCheck::isFace).orElse(null);
+    }
+
+    /** Gesichtserkennung laufen lassen und das Ergebnis merken. */
+    private boolean detectFace(Long fileId, java.awt.image.BufferedImage preview) {
+        float score = faces.score(preview);
+        boolean face = score >= FaceDetector.THRESHOLD;
+        tx.executeWithoutResult(status -> {
+            faceChecks.findByFileNodeId(fileId).ifPresent(faceChecks::delete);
+            faceChecks.flush();
+            faceChecks.save(new FaceCheck(fileId, face, score));
+        });
+        return face;
     }
 
     private final class Run {
@@ -412,7 +518,8 @@ public class AiSuggestionService {
             }
             if (protectFaces) {
                 try {
-                    if (faces.hasFace(preview)) {
+                    Boolean known = knownFace(image.getId());
+                    if (known != null ? known : detectFace(image.getId(), preview)) {
                         withFaces++;
                         store(image.getId(), List.of(), FACE_MARK);
                         return null;

@@ -31,6 +31,7 @@ import consulting.segieth.vfs.ai.AiSuggestionService;
 import consulting.segieth.vfs.ai.AiSuggestionService.Locked;
 import consulting.segieth.vfs.ai.AiSuggestionService.PathCount;
 import consulting.segieth.vfs.domain.ImageFile;
+import consulting.segieth.vfs.service.ProcessLogger;
 import de.witchcafe.auth.CurrentUser;
 import jakarta.annotation.security.PermitAll;
 
@@ -50,6 +51,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
     public static final String SHOW_PARAM = "zeige";
     public static final String FACES = "gesichter";
     public static final String SENT = "gesendet";
+    public static final String WOULD_SEND = "wuerde";
     public static final String LOCKED = "gesperrt";
 
     /** Link auf die Seite mit einer Kategorie, z. B. aus der Meldung am Ende eines Laufs. */
@@ -61,12 +63,14 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
     static final int PAGE = 120;
 
     private final AiSuggestionService service;
+    private final ProcessLogger processLogger;
     private final String userId;
     private final Checkbox publicTags = new Checkbox("Neue Tags öffentlich");
     private final VerticalLayout body = new VerticalLayout();
 
-    public SuggestionReviewView(AiSuggestionService service, CurrentUser currentUser) {
+    public SuggestionReviewView(AiSuggestionService service, ProcessLogger processLogger, CurrentUser currentUser) {
         this.service = service;
+        this.processLogger = processLogger;
         this.userId = currentUser.require().getUserId().toString();
         setMaxWidth("1100px");
         body.setPadding(false);
@@ -84,6 +88,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         switch (category) {
             case FACES -> showFaces();
             case SENT -> showSent();
+            case WOULD_SEND -> showWouldSend();
             case LOCKED -> showLocked();
             default -> showOverview();
         }
@@ -137,6 +142,10 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         Span title = new Span("Bilder und KI");
         title.getStyle().set("font-weight", "700").set("margin-top", "var(--lumo-space-l)");
         body.add(title);
+        int would = service.wouldBeSent(userId).size();
+        body.add(categoryRow("📋 Geprüft – würde an die KI gehen",
+                would == 0 ? "keine (erst „🙂 Nur prüfen“)" : would + (would == 1 ? " Bild" : " Bilder"),
+                would > 0, this::showWouldSend));
         int sent = service.sentToAi(userId).size();
         body.add(categoryRow("📤 An die KI gesendet – kein Gesicht, nicht gesperrt",
                 sent == 0 ? "keine" : sent + (sent == 1 ? " Bild" : " Bilder"),
@@ -145,7 +154,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         List<Locked> locked = service.locked();
         long images = locked.stream().filter(Locked::isImage).count();
         long folders = locked.size() - images;
-        body.add(categoryRow("🙂 Mit Gesicht – nicht gesendet",
+        body.add(categoryRow("🙂 Mit Gesicht – geht nicht hinaus",
                 faces == 0 ? "keine" : faces + (faces == 1 ? " Bild" : " Bilder"),
                 faces > 0, this::showFaces));
         String lockCount = locked.isEmpty() ? "nichts gesperrt"
@@ -221,12 +230,31 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
 
     /** Bilder, die wegen eines Gesichts hiergeblieben sind: alle angehakt, gleich sperren. */
     private void showFaces() {
-        showToLock("🙂 Mit Gesicht – nicht gesendet", service.heldBackForFaces(userId), true,
-                "Auf diesen Bildern hat VFS (auf diesem Rechner) ein Gesicht gefunden; sie gingen nicht an die KI. "
+        showToLock("🙂 Mit Gesicht – geht nicht hinaus", service.heldBackForFaces(userId), true,
+                "Auf diesen Bildern hat VFS (auf diesem Rechner) ein Gesicht gefunden; an die KI gehen sie nicht, solange der Gesichtsschutz an ist. "
                         + "Gesperrt gehen sie auch nie hinaus, wenn der Gesichtsschutz einmal aus ist oder ein neuer "
                         + "Lauf sie nicht erkennt. Abhaken, was nicht gesperrt werden soll (Klick aufs Bild).",
-                "Keine Bilder zurückgehalten (gesperrte stehen unter „🔒 Nie an KI senden“).",
-                this::showFaces);
+                "Keine Bilder mit Gesicht (gesperrte stehen unter „🔒 Nie an KI senden“).",
+                this::showFaces, null);
+    }
+
+    /**
+     * Ergebnis von „Nur prüfen“: was ein Lauf senden würde. Was nicht hinaus soll, anhaken und sperren,
+     * den Rest mit „An die KI senden“ schicken.
+     */
+    private void showWouldSend() {
+        Button send = new Button("✨ An die KI senden …", e -> AiRuns.start(service, processLogger, userId,
+                "der Liste „Geprüft“", "geprüfte Bilder",
+                again -> service.wouldBeSent(userId).stream().map(ImageFile::getId).toList(), this::showOverview));
+        send.setTooltipText("Die Bilder dieser Liste an die KI senden (mit Rückfrage)");
+        boolean protect = service.settingsFor(userId).isProtectFaces();
+        showToLock("📋 Geprüft – würde an die KI gehen", service.wouldBeSent(userId), false,
+                "Diese Bilder würde ein KI-Lauf senden: geprüft, kein Gesicht gefunden, nicht gesperrt, noch nicht "
+                        + "gesendet. Was nicht hinausgehen soll, anhaken (Klick aufs Bild) und sperren; den Rest mit "
+                        + "„An die KI senden“ schicken."
+                        + (protect ? "" : " ⚠ Der Gesichtsschutz ist aus: ein Lauf schickt auch die Bilder mit Gesicht."),
+                "Keine geprüften Bilder offen. Vor einem Lauf in der Rückfrage „🙂 Nur prüfen“ wählen.",
+                this::showWouldSend, send);
     }
 
     /** Bilder, die an die KI gingen: nichts angehakt; was nicht hätte gehen sollen, anhaken und sperren. */
@@ -236,12 +264,12 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
                         + "und sie waren nicht gesperrt. Ist eines dabei, das nicht hinausgehen soll – etwa ein übersehenes "
                         + "Gesicht –, anhaken (Klick aufs Bild) und sperren: dann geht es nie wieder an eine KI.",
                 "Keine gesendeten Bilder, die nicht gesperrt sind.",
-                this::showSent);
+                this::showSent, null);
     }
 
     /** Bilder als Kacheln mit „🔒 n Bilder sperren“ für die angehakten. */
     private void showToLock(String heading, List<ImageFile> all, boolean checked, String hintText, String empty,
-                            Runnable again) {
+                            Runnable again, Button extra) {
         body.removeAll();
         Map<Long, Checkbox> checks = new LinkedHashMap<>();
         if (all.isEmpty()) {
@@ -269,7 +297,9 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
                     Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.LUMO_SUCCESS);
             again.run();
         });
-        body.add(subHead(heading, info, checks), hint(hintText), new HorizontalLayout(lock), grid);
+        HorizontalLayout actions = new HorizontalLayout(lock);
+        if (extra != null) actions.add(extra);
+        body.add(subHead(heading, info, checks), hint(hintText), actions, grid);
     }
 
     /** Alles mit „🔒 Nie an KI senden“: Ordner als Liste, Bilder als Kacheln. */

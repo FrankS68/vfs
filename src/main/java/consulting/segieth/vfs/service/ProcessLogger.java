@@ -34,7 +34,8 @@ public class ProcessLogger {
         TRASH("🗑 In Trash"),
         REMOVE("❌ Aus VFS entfernen"),
         AUTOTAG("🏷 Automatisch verschlagworten"),
-        AI("✨ KI-Vorschläge");
+        AI("✨ KI-Vorschläge"),
+        AI_CHECK("🙂 Vor dem Senden prüfen");
 
         final String label;
         ProcessType(String label) { this.label = label; }

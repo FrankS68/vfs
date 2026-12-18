@@ -210,7 +210,8 @@ class AiSuggestionServiceTest {
         // zurückgehaltene anzeigen und gleich sperren
         Long astronaut = node("Leute/astronaut.jpg").getId();
         assertEquals(List.of(astronaut), ai.heldBackForFaces(USER).stream().map(FileNode::getId).toList());
-        assertTrue(ai.heldBackForFaces("jemand-anders").isEmpty(), "pro Benutzer");
+        assertEquals(List.of(astronaut), ai.heldBackForFaces("jemand-anders").stream().map(FileNode::getId).toList(),
+                "das Gesicht gilt für alle, wie die Sperren");
         assertEquals(1, ai.lockAll(List.of(astronaut), USER));
         assertEquals(0, ai.lockAll(List.of(astronaut), USER), "schon gesperrt");
         assertTrue(ai.heldBackForFaces(USER).isEmpty(), "gesperrte stehen unter den Sperren");
@@ -242,6 +243,43 @@ class AiSuggestionServiceTest {
         ai.treatLocalAsRemote(false);
         assertEquals(0, ai.suggest(ai.candidates(node("Leute"), USER, true), USER, p -> {}).faces());
         assertEquals(4, server.requests.size());
+    }
+
+    @Test
+    void vorDemLaufPruefenOhneZuSenden() throws Exception {
+        FileSystem fs = medien();
+        Path leute = dir.resolve("Leute/astronaut.jpg");
+        Files.createDirectories(leute.getParent());
+        Files.copy(Path.of(getClass().getResource("/ai/astronaut.jpg").toURI()), leute);
+        fileSystems.scanSync(fs);
+        fileSystems.scanSync(node("Leute"));
+        Long kreta = node("Kreta/IMG_0001.jpg").getId(), sylt = node("Sylt/strand.jpg").getId();
+        Long astronaut = node("Leute/astronaut.jpg").getId();
+        assertTrue(ai.wouldBeSent(USER).isEmpty(), "noch nichts geprüft");
+
+        List<String> progress = new ArrayList<>();
+        AiSuggestionService.CheckResult check = ai.check(ai.candidates(fs, USER, false), progress::add);
+
+        assertEquals(3, check.checked());
+        assertEquals(2, check.clear());
+        assertEquals(1, check.faces());
+        assertTrue(server.requests.isEmpty(), "nichts gesendet");
+        assertTrue(check.summary().contains("Nichts gesendet"), check.summary());
+        assertEquals("prüfe 1 / 3 Bilder …", progress.get(0));
+        assertEquals(List.of(kreta, sylt), ai.wouldBeSent(USER).stream().map(FileNode::getId).toList());
+        assertEquals(List.of(astronaut), ai.heldBackForFaces(USER).stream().map(FileNode::getId).toList());
+        assertEquals(3, ai.candidates(fs, USER, false).size(), "geprüft ist nicht angesehen");
+
+        // was nicht hinaus soll, sperren; dann senden: nur der Rest geht, das Gesicht bleibt hier
+        ai.lockAll(List.of(sylt), USER);
+        assertEquals(List.of(kreta), ai.wouldBeSent(USER).stream().map(FileNode::getId).toList());
+        server.always(200, FakeAiServer.completion("{\"tags\":[\"Berge\"]}"));
+        RunResult run = ai.suggest(ai.candidates(fs, USER, false), USER, p -> {});
+        assertEquals(1, run.asked());
+        assertEquals(1, run.faces());
+        assertEquals(1, server.requests.size());
+        assertTrue(ai.wouldBeSent(USER).isEmpty(), "gesendet");
+        assertEquals(List.of(kreta), ai.sentToAi(USER).stream().map(FileNode::getId).toList());
     }
 
     @Test
