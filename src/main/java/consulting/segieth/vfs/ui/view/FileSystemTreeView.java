@@ -38,6 +38,7 @@ import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.domain.FileSystem;
 import consulting.segieth.vfs.service.DuplicateService;
+import consulting.segieth.vfs.service.FileSystemMergeService;
 import consulting.segieth.vfs.service.FileSystemRemovalService;
 import consulting.segieth.vfs.service.FileSystemService;
 import consulting.segieth.vfs.service.FolderOpenService;
@@ -83,6 +84,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
     private final FileSystemRemovalService removalService;
     private final AutoTagService autoTagService;
     private final AiSuggestionService aiService;
+    private final FileSystemMergeService mergeService;
     /** Alle KI-Sperren, für das 🔒 in der Liste und das Kontextmenü. */
     private List<AiLock> aiLocks;
     /** Ordner aus {@code ?open=}, der nach dem Anhängen an die UI geöffnet wird */
@@ -98,8 +100,10 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                                FolderOpenService folderOpenService,
                                FileSystemRemovalService removalService,
                                AutoTagService autoTagService,
-                               AiSuggestionService aiService) {
+                               AiSuggestionService aiService,
+                               FileSystemMergeService mergeService) {
         super(fsService);
+        this.mergeService = mergeService;
         this.autoTagService = autoTagService;
         this.aiService = aiService;
         this.aiLocks = aiService.allLocks();
@@ -130,6 +134,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         fileSystemTree.addColumn(node -> {
             if (node == TAG_ROOT || node instanceof TagNode) return "tag";
             if (node.getFileNode() == null) return "";
+            if (TreeService.isLink(node)) return "Verknüpfung";
             return node.getFileNode().getType();
         }).setHeader("Typ").setFlexGrow(1);
         fileSystemTree.addColumn(VFSNode::getInfo).setHeader("Info").setFlexGrow(2);
@@ -170,10 +175,15 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
 
 
         // Aktionsspalte
-        TreeNodeActions nodeActions = new TreeNodeActions(tagService, currentUser, canEdit, fileSystemTree, duplicateDialogs);
+        TreeNodeActions nodeActions = new TreeNodeActions(tagService, currentUser, canEdit, fileSystemTree, duplicateDialogs,
+                link -> openFolder(link.getAddress()));
         fileSystemTree.addComponentColumn(nodeActions::create).setHeader("Aktionen").setWidth("120px").setFlexGrow(0);
 
         fileSystemTree.setSizeFull();
+        // Verknüpfung (eingehängtes Dateisystem): Doppelklick öffnet den Ordner
+        fileSystemTree.addItemDoubleClickListener(e -> {
+            if (TreeService.isLink(e.getItem())) openFolder(e.getItem().getFileNode().getAddress());
+        });
 
         // Aufklapp-State speichern
         fileSystemTree.addExpandListener(event -> event.getItems().forEach(node -> {
@@ -196,7 +206,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                 sel.stream().findFirst().ifPresent(node -> {
                     selectedNode = node;
                     if (node.getFileNode() instanceof consulting.segieth.vfs.domain.FileSystem fs
-                            && "system".equals(fs.getType())) {
+                            && ("system".equals(fs.getType()) || TreeService.isLink(node))) {
                         selectedFileSystem = fs;
                     } else {
                         selectedFileSystem = null;
@@ -230,11 +240,15 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         Button newFsBtn = new Button(new Icon(VaadinIcon.PLUS));
         newFsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         newFsBtn.getElement().setAttribute("title", "Neues Dateisystem anlegen");
-        newFsBtn.addClickListener(e ->
-            new FileSystemDialog(fsService, null, () -> {
+        newFsBtn.addClickListener(e -> {
+            FileSystemDialog[] dialog = new FileSystemDialog[1];
+            dialog[0] = new FileSystemDialog(fsService, null, () -> {
                 fileSystemTree.deselectAll();
                 fileSystemTree.getDataProvider().refreshAll();
-            }).open());
+                if (dialog[0].created() != null) checkNesting(dialog[0].created());
+            });
+            dialog[0].open();
+        });
 
         Button editFsBtn = new Button(new Icon(VaadinIcon.EDIT));
         editFsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
@@ -256,7 +270,9 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         deleteFsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR);
         deleteFsBtn.getElement().setAttribute("title", "Ausgewähltes Dateisystem löschen");
         deleteFsBtn.addClickListener(e -> {
-            if (selectedFileSystem != null && "system".equals(selectedFileSystem.getType())) {
+            if (selectedFileSystem != null && FileSystemMergeService.LINK.equals(selectedFileSystem.getType())) {
+                removeLink(selectedFileSystem);
+            } else if (selectedFileSystem != null && "system".equals(selectedFileSystem.getType())) {
                 confirmRemoval(selectedFileSystem);
             } else {
                 Notification.show("Bitte ein Root-Dateisystem auswählen", 2000, Notification.Position.BOTTOM_START);
@@ -370,7 +386,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
 
     private void createContextMenu() {
         GridContextMenu<VFSNode> contextMenu = fileSystemTree.addContextMenu();
-        contextMenu.addItem("Alle Kinder auswählen", event ->
+        var selectChildrenItem = contextMenu.addItem("Alle Kinder auswählen", event ->
             event.getItem().ifPresent(node -> {
                 List<VFSNode> children;
                 if (node instanceof TagNode tn) {
@@ -385,7 +401,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                         2000, Notification.Position.BOTTOM_START);
             }));
 
-        contextMenu.addItem("Alle Kinder abwählen", event ->
+        var deselectChildrenItem = contextMenu.addItem("Alle Kinder abwählen", event ->
             event.getItem().ifPresent(node -> {
                 List<VFSNode> children;
                 if (node instanceof TagNode tn) {
@@ -423,7 +439,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             }
         }));
 
-        contextMenu.addItem("Duplikate anzeigen", event ->
+        var duplicatesItem = contextMenu.addItem("Duplikate anzeigen", event ->
             event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.isHasDuplicate())
                  .ifPresent(n -> {
                      if (n.getFileNode().getContentHash() != null) {
@@ -472,6 +488,14 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
                  .ifPresent(n -> suggest(n.getFileNode())));
 
+        var openLinkItem = contextMenu.addItem("🔗 Ordner öffnen", event ->
+            event.getItem().filter(TreeService::isLink).ifPresent(n -> openFolder(n.getFileNode().getAddress())));
+        var removeLinkItem = contextMenu.addItem("Verknüpfung entfernen", event ->
+            event.getItem().filter(TreeService::isLink).ifPresent(n -> removeLink((FileSystem) n.getFileNode())));
+        var mergeItem = contextMenu.addItem("🔗 Einhängen …", event ->
+            event.getItem().filter(n -> n.getFileNode() instanceof FileSystem fs && "system".equals(fs.getType()))
+                 .ifPresent(n -> checkNesting((FileSystem) n.getFileNode())));
+
         var lockItem = contextMenu.addItem("🔒 Nie an KI senden", event ->
             event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
                  .ifPresent(n -> toggleLock(n.getFileNode())));
@@ -483,15 +507,32 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             lockItem.setText(lock == null ? "🔒 Nie an KI senden"
                     : lock.getAddress().equals(file.getAddress()) ? "🔓 KI-Sperre aufheben"
                     : "🔒 Gesperrt über „" + lastSegment(lock.getAddress()) + "“");
+
+            // Verknüpfung: nur öffnen und entfernen, alles andere gilt dem Ordner im äußeren Dateisystem
+            boolean link = TreeService.isLink(node);
+            openLinkItem.setVisible(link);
+            removeLinkItem.setVisible(link && canEdit);
+            selectChildrenItem.setVisible(!link);
+            deselectChildrenItem.setVisible(!link);
+            duplicatesItem.setVisible(!link);
+            for (var item : List.of(scanItem, aiItem, lockItem, tagItem, autoTagItem, moveItem)) {
+                item.setVisible(canEdit && !link);
+            }
+            // Dateisystem in einem anderen (oder mit anderen darin): einhängen anbieten
+            String mergeText = null;
+            if (canEdit && file instanceof FileSystem fs && "system".equals(fs.getType())) {
+                FileSystem outer = mergeService.container(fs).orElse(null);
+                if (outer != null) {
+                    mergeText = "🔗 In „" + outer.getName() + "“ einhängen …";
+                } else {
+                    List<FileSystem> inner = mergeService.contained(fs);
+                    if (!inner.isEmpty()) mergeText = "🔗 " + names(inner) + " hier einhängen …";
+                }
+            }
+            mergeItem.setVisible(mergeText != null);
+            if (mergeText != null) mergeItem.setText(mergeText);
             return true;
         });
-
-        scanItem.setVisible(canEdit);
-        aiItem.setVisible(canEdit);
-        lockItem.setVisible(canEdit);
-        tagItem.setVisible(canEdit);
-        autoTagItem.setVisible(canEdit);
-        moveItem.setVisible(canEdit);
     }
 
     /** Tags aus Metadaten und Ordnernamen für einen Ordner samt Unterordnern (oder eine Datei). */
@@ -573,6 +614,10 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
     }
 
     private void scanSelected() {
+        if (TreeService.isLink(selectedNode)) {
+            openFolder(selectedNode.getFileNode().getAddress());
+            return;
+        }
         FileNode target = selectedNode != null ? selectedNode.getFileNode() : null;
         if (target != null && !target.getType().equals("file") && !(target instanceof ImageFile)) {
             UI ui = UI.getCurrent();
@@ -714,9 +759,10 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         text.getStyle().set("max-width", "420px").set("display", "block");
         Button add = new Button("Aufnehmen", e -> {
             dialog.close();
-            folderOpenService.addFileSystem(folder);
+            FileSystem added = folderOpenService.addFileSystem(folder);
             fileSystemTree.getDataProvider().refreshAll(); // neue Wurzel anzeigen
             openFolder(folder.toString());
+            checkNesting(added); // enthält es schon aufgenommene Ordner?
         });
         add.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         add.setDisableOnClick(true); // ein zweiter Klick würde den Ordner noch mal aufnehmen
@@ -729,6 +775,142 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         layout.setPadding(false);
         dialog.add(layout);
         dialog.open();
+    }
+
+    /**
+     * Liegt das Dateisystem in einem anderen (oder liegen andere darin), steht derselbe
+     * Ordner zweimal in VFS. Dann anbieten, es einzuhängen: zusammenführen und als
+     * Verknüpfung stehen lassen.
+     */
+    private void checkNesting(FileSystem fs) {
+        if (!canEdit) return;
+        FileSystem outer = mergeService.container(fs).orElse(null);
+        if (outer != null) {
+            confirmMerge(List.of(fs), outer, "„" + fs.getName() + "“ liegt in „" + outer.getName()
+                    + "“ und steht deshalb zweimal in VFS.");
+            return;
+        }
+        List<FileSystem> inner = mergeService.contained(fs);
+        if (!inner.isEmpty()) {
+            confirmMerge(inner, fs, "„" + fs.getName() + "“ enthält " + (inner.size() == 1 ? "das Dateisystem " : "die Dateisysteme ")
+                    + names(inner) + "; " + (inner.size() == 1 ? "es steht" : "sie stehen") + " deshalb zweimal in VFS.");
+        }
+    }
+
+    private static String names(List<FileSystem> systems) {
+        return String.join(", ", systems.stream().map(s -> "„" + s.getName() + "“").toList());
+    }
+
+    /** Erst im Hintergrund zählen, was zusammengeführt wird, dann nachfragen. */
+    private void confirmMerge(List<FileSystem> inner, FileSystem outer, String why) {
+        UI ui = UI.getCurrent();
+        Thread thread = new Thread(() -> {
+            long entries = 0, tagLinks = 0, votes = 0;
+            try {
+                for (FileSystem fs : inner) {
+                    FileSystemRemovalService.Summary s = removalService.preview(fs);
+                    entries += s.entries();
+                    tagLinks += s.tagLinks();
+                    votes += s.votes();
+                }
+            } catch (RuntimeException e) {
+                access(ui, () -> Notification.show("Zählen fehlgeschlagen: " + e.getMessage(), 5000,
+                        Notification.Position.TOP_END).addThemeVariants(NotificationVariant.LUMO_ERROR));
+                return;
+            }
+            String counts = mergeCounts(entries, tagLinks, votes);
+            access(ui, () -> openMergeDialog(inner, outer, why, counts));
+        }, "vfs-merge-preview");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    static String mergeCounts(long entries, long tagLinks, long votes) {
+        if (entries == 0) {
+            return "Darunter ist noch nichts gescannt.";
+        }
+        StringBuilder text = new StringBuilder(String.format(java.util.Locale.GERMANY, "%,d", entries))
+                .append(entries == 1 ? " Ordner bzw. Datei" : " Ordner und Dateien");
+        if (tagLinks > 0) {
+            text.append(", ").append(tagLinks).append(tagLinks == 1 ? " Tag-Zuordnung" : " Tag-Zuordnungen");
+        }
+        if (votes > 0) {
+            text.append(", ").append(votes).append(votes == 1 ? " Bewertung" : " Bewertungen");
+        }
+        return text.append(entries == 1 && tagLinks == 0 && votes == 0 ? " kommt mit." : " kommen mit.").toString();
+    }
+
+    private void openMergeDialog(List<FileSystem> inner, FileSystem outer, String why, String counts) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle(inner.size() == 1 ? "„" + inner.get(0).getName() + "“ in „" + outer.getName() + "“ einhängen?"
+                : names(inner) + " in „" + outer.getName() + "“ einhängen?");
+        Span how = new Span("VFS führt die Einträge mit denen in „" + outer.getName() + "“ zusammen: Tags, Bewertungen, "
+                + "KI-Vorschläge, Gesichtsprüfung und KI-Sperren gehen mit, die doppelten Einträge fallen weg. "
+                + names(inner) + (inner.size() == 1 ? " bleibt" : " bleiben")
+                + " als Verknüpfung 🔗 oben im Baum und " + (inner.size() == 1 ? "öffnet" : "öffnen")
+                + " den Ordner in „" + outer.getName() + "“.");
+        Span disk = new Span("Die Dateien auf der Platte bleiben unberührt.");
+        VerticalLayout text = new VerticalLayout(new Span(why), new Span(counts), how, disk);
+        text.setPadding(false);
+        text.setSpacing(true);
+        text.getStyle().set("max-width", "480px");
+
+        Button merge = new Button("Einhängen", e -> {
+            dialog.close();
+            merge(inner, outer);
+        });
+        merge.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        merge.setDisableOnClick(true);
+        Button later = new Button("Später", e -> dialog.close());
+        later.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        HorizontalLayout buttons = new HorizontalLayout(later, merge);
+        buttons.setJustifyContentMode(JustifyContentMode.END);
+        buttons.setWidthFull();
+        VerticalLayout layout = new VerticalLayout(text, buttons);
+        layout.setPadding(false);
+        dialog.add(layout);
+        dialog.open();
+    }
+
+    private void merge(List<FileSystem> inner, FileSystem outer) {
+        UI ui = UI.getCurrent();
+        ProcessLogger.ProcessHandle handle = processLogger.start(ui, ProcessType.MERGE,
+                names(inner) + " → „" + outer.getName() + "“");
+        Thread thread = new Thread(() -> {
+            List<String> summaries = new ArrayList<>();
+            try {
+                for (FileSystem fs : inner) {
+                    summaries.add(mergeService.merge(fs, outer,
+                            n -> handle.progress(fs.getName() + ": " + n + " Einträge übernommen …")).summary());
+                }
+            } catch (RuntimeException e) {
+                handle.error(e.getMessage());
+                return;
+            }
+            access(ui, () -> {
+                aiLocks = aiService.allLocks();
+                treeService.invalidateDuplicateCache();
+                fileSystemTree.deselectAll();
+                selectedFileSystem = null;
+                selectedNode = null;
+                fileSystemTree.getDataProvider().refreshAll();
+                handle.success(String.join(" ", summaries));
+                // gleich dorthin, wo der Ordner jetzt steht
+                openFolder(inner.size() == 1 ? inner.get(0).getAddress() : outer.getAddress());
+            });
+        }, "vfs-merge");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Verknüpfung oben im Baum entfernen; der Ordner im äußeren Dateisystem bleibt. */
+    private void removeLink(FileSystem link) {
+        fsService.delete(link);
+        fileSystemTree.deselectAll();
+        selectedFileSystem = null;
+        selectedNode = null;
+        fileSystemTree.getDataProvider().refreshAll();
+        Notification.show("Verknüpfung „" + link.getName() + "“ entfernt", 3000, Notification.Position.BOTTOM_START);
     }
 
     /**

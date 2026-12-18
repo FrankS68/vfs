@@ -53,14 +53,23 @@ public class TreeService {
 
     /** Root-Knoten: alle registrierten FileSystems */
     public List<VFSNode> getRoots() {
-        return fileSystemRepository.findAllByType("system").stream()
+        List<FileSystem> roots = new ArrayList<>(fileSystemRepository.findAllByType("system"));
+        roots.addAll(fileSystemRepository.findAllByType(FileSystemMergeService.LINK));
+        return roots.stream()
                 .map(this::toNode)
                 .collect(Collectors.toList());
+    }
+
+    /** Verknüpfung oben im Baum (eingehängtes Dateisystem): keine eigenen Kinder. */
+    public static boolean isLink(VFSNode node) {
+        return node != null && node.getFileNode() != null
+                && FileSystemMergeService.LINK.equals(node.getFileNode().getType());
     }
 
     /** Direkte Kinder eines Knotens aus der DB, ggf. on-demand scannen */
     public List<VFSNode> getChildren(VFSNode parent) {
         FileNode node = parent.getFileNode();
+        if (isLink(parent)) return List.of();
         String address = normalizeAddress(node.getAddress());
 
         int count = fileNodeRepository.countDirectChildren(node.getSystem(), address);
@@ -86,7 +95,7 @@ public class TreeService {
     /** Elternknoten im Dateibaum; {@code null} für Dateisysteme (Wurzeln). */
     public VFSNode getParent(VFSNode child) {
         FileNode node = child.getFileNode();
-        if (node == null || "system".equals(node.getType())) {
+        if (node == null || "system".equals(node.getType()) || FileSystemMergeService.LINK.equals(node.getType())) {
             return null;
         }
         java.nio.file.Path parent = java.nio.file.Paths.get(node.getAddress()).getParent();
@@ -126,6 +135,12 @@ public class TreeService {
     }
 
     private VFSNode toNode(FileNode fn) {
+        if (FileSystemMergeService.LINK.equals(fn.getType())) {
+            return new VFSNode(fn) {
+                @Override public String getName() { return "🔗 " + super.getName(); }
+                @Override public String getInfo() { return "→ " + fn.getAddress(); }
+            };
+        }
         VFSNode node = fn instanceof ImageFile ? new ImageNode((ImageFile) fn) : new VFSNode(fn) {
             @Override
             public String getInfo() {

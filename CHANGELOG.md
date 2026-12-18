@@ -20,6 +20,13 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 - **„📤 An die KI gesendet“** als weitere Kategorie unter „Bilder und KI“: die Bilder, die ohne Gesicht und
   ohne Sperre an die KI gingen. Ist eines dabei, das nicht hinausgehen soll (etwa ein übersehenes Gesicht),
   anhaken und sperren.
+- **🔗 Dateisystem einhängen:** Liegt ein aufgenommener Ordner in einem anderen (etwa erst „WildKamera“, dann
+  „P“ aufgenommen), steht er zweimal in VFS, mit getrennten Tags und Bewertungen, und jedes Bild gilt als
+  Duplikat. Im Kontextmenü „🔗 In „P“ einhängen …“ (oder an „P“: „🔗 „WildKamera“ hier einhängen …“) führt VFS
+  beides zusammen: Tags, Bewertungen, KI-Vorschläge, Gesichtsprüfung und KI-Sperren gehen an die Einträge unter
+  „P“, die doppelten fallen weg. „WildKamera“ bleibt als Verknüpfung 🔗 oben im Baum; Doppelklick oder → öffnet
+  den Ordner in „P“. Nimmt man einen Ordner auf, der schon aufgenommene enthält oder in einem liegt, fragt VFS
+  gleich, ob er eingehängt werden soll. Die Dateien auf der Platte bleiben unberührt.
 
 ### Geändert
 

@@ -24,6 +24,13 @@ import consulting.segieth.vfs.service.FileSystemService;
  */
 public class FileSystemDialog extends Dialog {
 
+    /** Das neu angelegte Dateisystem, sobald „Anlegen“ geklappt hat. */
+    private FileSystem created;
+
+    public FileSystem created() {
+        return created;
+    }
+
     public FileSystemDialog(FileSystemService fsService, FileSystem existing, Runnable onSave) {
         boolean isNew = existing == null;
         setWidth("480px");
@@ -62,7 +69,7 @@ public class FileSystemDialog extends Dialog {
             }
             try {
                 if (isNew) {
-                    fsService.create(name, name, "system", address, descField.getValue(), null);
+                    created = fsService.create(name, name, "system", address, descField.getValue(), null);
                 } else {
                     fsService.save(existing.getId(), name, name, address, descField.getValue(),
                             trashField.getValue(), null);
