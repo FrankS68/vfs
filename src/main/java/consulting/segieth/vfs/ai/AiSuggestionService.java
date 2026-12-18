@@ -303,7 +303,19 @@ public class AiSuggestionService {
      */
     @Transactional(readOnly = true)
     public List<ImageFile> heldBackForFaces(String userId) {
-        List<Long> ids = analyses.findIdsByModel(userId, FACE_MARK);
+        return unlockedImages(analyses.findIdsByModel(userId, FACE_MARK));
+    }
+
+    /**
+     * Bilder, die ein Lauf dieses Benutzers an die KI geschickt hat (kein Gesicht gefunden oder
+     * Schutz aus) und die noch nicht gesperrt sind – zum Nachsehen, ob eines nicht hätte gehen sollen.
+     */
+    @Transactional(readOnly = true)
+    public List<ImageFile> sentToAi(String userId) {
+        return unlockedImages(analyses.findIdsByModelNot(userId, FACE_MARK));
+    }
+
+    private List<ImageFile> unlockedImages(List<Long> ids) {
         if (ids.isEmpty()) return List.of();
         List<AiLock> all = locks.findAll();
         List<ImageFile> found = new ArrayList<>();

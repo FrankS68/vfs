@@ -73,8 +73,9 @@ Wichtige Regeln:
   - **„🔒 Nie an KI senden“** im Kontextmenü eines Ordners oder Bildes im Tree (oder für ausgewählte
     Bilder in der Galerie): gilt für alle Benutzer und alles darunter, auch für ein Modell auf dem eigenen
     Rechner. Das Schloss im Tree zeigt die Sperre.
-  - Unten auf der Seite „KI-Vorschläge“ steht, was nicht an die KI ging: die Bilder mit Gesicht (die
-    angehakten lassen sich gleich sperren) und alle Sperren zum Aufheben.
+  - Unten auf der Seite „KI-Vorschläge“ („Bilder und KI“): was an die KI ging (zum Nachsehen; ein
+    übersehenes Gesicht lässt sich nachträglich sperren), die Bilder mit Gesicht (die angehakten lassen sich
+    gleich sperren) und alle Sperren zum Aufheben.
   - Vergeben wird nichts von selbst: „KI-Vorschläge“ im Menü (die Zahl daneben: offene Vorschläge) zeigt
     die Vorschläge nach Tag, mit den Bildern als Kacheln; was nicht passt, abhaken, dann übernehmen. Im Bilddialog stehen
     die Vorschläge zum einzelnen Bild (Klick übernimmt, ✕ verwirft). Verworfenes wird nicht wieder

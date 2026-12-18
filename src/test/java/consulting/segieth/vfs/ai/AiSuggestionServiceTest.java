@@ -220,6 +220,13 @@ class AiSuggestionServiceTest {
         assertEquals(1, ai.unlockAll(List.of(astronaut)));
         assertEquals(1, ai.heldBackForFaces(USER).size());
 
+        // Gegenstück: was an die KI ging (kein Gesicht, nicht gesperrt); ein übersehenes nachträglich sperren
+        Long kreta = node("Kreta/IMG_0001.jpg").getId(), sylt = node("Sylt/strand.jpg").getId();
+        assertEquals(List.of(kreta, sylt), ai.sentToAi(USER).stream().map(FileNode::getId).toList());
+        ai.lockAll(List.of(sylt), USER);
+        assertEquals(List.of(kreta), ai.sentToAi(USER).stream().map(FileNode::getId).toList());
+        ai.unlockAll(List.of(sylt));
+
         // nur wer den Schutz ausschaltet, schickt es
         AiSettings settings = ai.settingsFor(USER);
         settings.setProtectFaces(false);

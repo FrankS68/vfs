@@ -10,6 +10,12 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **„📤 An die KI gesendet“** als dritte Kategorie unten auf der Seite „KI-Vorschläge“ (unter „Bilder und KI“):
+  die Bilder, die ohne Gesicht und ohne Sperre an die KI gingen. Ist eines dabei, das nicht hinausgehen
+  soll (etwa ein übersehenes Gesicht), anhaken und sperren.
+
 ## 1.1.0 – 2026-12-18
 
 Verschlagworten im großen Stil: automatisch aus den Metadaten, viele Dateien auf einmal und mit
