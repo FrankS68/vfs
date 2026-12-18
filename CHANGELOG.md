@@ -10,6 +10,22 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **„🙂 Nur prüfen“ vor dem KI-Lauf:** In der Rückfrage vor einem Lauf prüft VFS Sperren und Gesichter auf
+  diesem Rechner und sendet nichts. Danach zeigt die Seite „KI-Vorschläge“ unter „📋 Geprüft – würde an die KI
+  gehen“ genau die Bilder, die ein Lauf schicken würde; was nicht hinaus soll, anhaken und sperren, den Rest mit
+  „✨ An die KI senden“ schicken. Das Ergebnis der Gesichtserkennung bleibt gespeichert, der Lauf prüft nicht
+  noch einmal.
+- **„📤 An die KI gesendet“** als weitere Kategorie unter „Bilder und KI“: die Bilder, die ohne Gesicht und
+  ohne Sperre an die KI gingen. Ist eines dabei, das nicht hinausgehen soll (etwa ein übersehenes Gesicht),
+  anhaken und sperren.
+
+### Geändert
+
+- „🙂 Mit Gesicht“ zeigt alle Bilder, auf denen VFS ein Gesicht gefunden hat, für alle Benutzer (wie die Sperren),
+  auch aus „Nur prüfen“.
+
 ## 1.1.0 – 2026-12-18
 
 Verschlagworten im großen Stil: automatisch aus den Metadaten, viele Dateien auf einmal und mit

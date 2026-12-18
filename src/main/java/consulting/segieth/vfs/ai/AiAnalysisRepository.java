@@ -12,6 +12,9 @@ public interface AiAnalysisRepository extends JpaRepository<AiAnalysis, Long> {
 
     Optional<AiAnalysis> findByFileNodeIdAndUserId(Long fileNodeId, String userId);
 
+    @Query("SELECT a.fileNodeId FROM AiAnalysis a WHERE a.userId = :userId AND a.model <> :model")
+    List<Long> findIdsByModelNot(@Param("userId") String userId, @Param("model") String model);
+
     @Query("SELECT a.fileNodeId FROM AiAnalysis a WHERE a.userId = :userId AND a.model = :model")
     List<Long> findIdsByModel(@Param("userId") String userId, @Param("model") String model);
 

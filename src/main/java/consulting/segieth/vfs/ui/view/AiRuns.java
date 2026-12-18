@@ -71,7 +71,8 @@ final class AiRuns {
                         + (settings.isProtectFaces()
                                 ? "🙂 Bilder mit Gesichtern bleiben hier – VFS prüft das vorher auf diesem Rechner."
                                 : "⚠ Der Gesichtsschutz ist aus: auch Bilder mit Gesichtern gehen hinaus."));
-        Paragraph note = new Paragraph("Vergeben wird noch nichts: Die Vorschläge prüfst du danach unter "
+        Paragraph note = new Paragraph("„🙂 Nur prüfen“ zeigt vorher unter „KI-Vorschläge“, welche Bilder gehen "
+                + "würden, und sendet nichts. Vergeben wird noch nichts: Die Vorschläge prüfst du danach unter "
                 + "„KI-Vorschläge“ im Menü. Gesperrte Ordner und Bilder (🔒), Videos, Musik und Formate, "
                 + "die Java nicht lesen kann (z. B. HEIC), werden übersprungen.");
         note.getStyle().set("font-size", "0.85em").set("color", "var(--lumo-secondary-text-color)");
@@ -109,8 +110,41 @@ final class AiRuns {
         });
         settingsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         settingsBtn.getStyle().set("margin-right", "auto");
-        dialog.getFooter().add(settingsBtn, new Button("Abbrechen", e -> dialog.close()), startBtn);
+        Button checkBtn = new Button("🙂 Nur prüfen", e -> {
+            dialog.close();
+            check(service, processLogger, label, List.copyOf(ids[0]), onDone);
+        });
+        checkBtn.setTooltipText("Sperren und Gesichter auf diesem Rechner prüfen, nichts senden; "
+                + "danach zeigt „KI-Vorschläge“, welche Bilder an die KI gehen würden");
+        checkBtn.setEnabled(!ids[0].isEmpty());
+        again.addValueChangeListener(e -> checkBtn.setEnabled(!ids[0].isEmpty()));
+        dialog.getFooter().add(settingsBtn, new Button("Abbrechen", e -> dialog.close()), checkBtn, startBtn);
         dialog.open();
+    }
+
+    /** „Nur prüfen“: Sperren und Gesichter feststellen, nichts senden. */
+    private static void check(AiSuggestionService service, ProcessLogger processLogger, String label,
+                              List<Long> ids, Runnable onDone) {
+        UI ui = UI.getCurrent();
+        ProcessLogger.ProcessHandle handle = processLogger.start(ui, ProcessType.AI_CHECK, label, service::cancel);
+        Thread thread = new Thread(() -> {
+            try {
+                AiSuggestionService.CheckResult result = service.check(ids, handle::progress);
+                if (result.abortReason() != null && result.checked() == 0
+                        && !AiSuggestionService.STOPPED.equals(result.abortReason())) {
+                    handle.error(result.summary());
+                } else {
+                    handle.success(result.summary(), "Ergebnis ansehen", () -> ui.navigate(SuggestionReviewView.class,
+                            SuggestionReviewView.show(SuggestionReviewView.WOULD_SEND)));
+                }
+            } catch (Exception e) {
+                handle.error(e.getMessage());
+            } finally {
+                ui.access(onDone::run);
+            }
+        }, "vfs-ai-check");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private static void run(AiSuggestionService service, ProcessLogger processLogger, String userId, String label,
