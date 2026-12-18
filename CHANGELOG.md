@@ -33,9 +33,12 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
   eigenen Rechner nach Gesichtern; Bilder mit Gesicht bleiben hier (abschaltbar in den KI-Einstellungen,
   Vorgabe: an). Das Windows-Paket wird dafür etwa 7 MB größer.
 - **„🔒 Nie an KI senden“** für Ordner (samt allem darunter) und Bilder: im Kontextmenü des Trees und für
-  ausgewählte Bilder in der Galerie, für alle Benutzer. Ein Schloss im Tree zeigt die Sperre, die Liste
-  zum Aufheben steht in den KI-Einstellungen.
+  ausgewählte Bilder in der Galerie, für alle Benutzer. Ein Schloss im Tree zeigt die Sperre.
 - **„KI-Vorschläge“ im Menü**, mit der Zahl der offenen Vorschläge: eigene Seite zum Prüfen statt des Dialogs.
+- **Was nicht an die KI ging** steht unten auf der Seite „KI-Vorschläge“: „🙂 Mit Gesicht – nicht gesendet“
+  zeigt die zurückgehaltenen Bilder, die angehakten lassen sich gleich sperren; „🔒 Nie an KI senden“ listet
+  die gesperrten Ordner und Bilder zum Aufheben. Die Meldung am Ende eines Laufs führt mit
+  „Zurückgehaltene ansehen“ direkt dorthin.
 
 ### Geändert
 

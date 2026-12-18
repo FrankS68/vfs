@@ -207,6 +207,19 @@ class AiSuggestionServiceTest {
         assertTrue(result.summary().contains("1 Bild mit Gesichtern nicht gesendet"), result.summary());
         assertTrue(ai.candidates(fs, USER, false).isEmpty(), "auch das Gesicht gilt als angesehen");
 
+        // zurückgehaltene anzeigen und gleich sperren
+        Long astronaut = node("Leute/astronaut.jpg").getId();
+        assertEquals(List.of(astronaut), ai.heldBackForFaces(USER).stream().map(FileNode::getId).toList());
+        assertTrue(ai.heldBackForFaces("jemand-anders").isEmpty(), "pro Benutzer");
+        assertEquals(1, ai.lockAll(List.of(astronaut), USER));
+        assertEquals(0, ai.lockAll(List.of(astronaut), USER), "schon gesperrt");
+        assertTrue(ai.heldBackForFaces(USER).isEmpty(), "gesperrte stehen unter den Sperren");
+        assertEquals(1, ai.locked().size());
+        assertTrue(ai.locked().get(0).isImage());
+        assertEquals(astronaut, ai.locked().get(0).node().getId());
+        assertEquals(1, ai.unlockAll(List.of(astronaut)));
+        assertEquals(1, ai.heldBackForFaces(USER).size());
+
         // nur wer den Schutz ausschaltet, schickt es
         AiSettings settings = ai.settingsFor(USER);
         settings.setProtectFaces(false);

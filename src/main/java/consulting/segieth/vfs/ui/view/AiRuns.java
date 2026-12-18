@@ -123,6 +123,10 @@ final class AiRuns {
                 boolean failed = result.abortReason() != null && result.asked() == 0
                         && !AiSuggestionService.STOPPED.equals(result.abortReason());
                 if (failed) handle.error(result.summary());
+                else if (result.faces() > 0) handle.success(result.summary(), "🙂 Zurückgehaltene ansehen", () ->
+                        ui.navigate(SuggestionReviewView.class, SuggestionReviewView.show(SuggestionReviewView.FACES)));
+                else if (result.suggestions() > 0) handle.success(result.summary(), "Vorschläge prüfen", () ->
+                        ui.navigate(SuggestionReviewView.class));
                 else handle.success(result.summary());
             } catch (Exception e) {
                 handle.error(e.getMessage());

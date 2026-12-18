@@ -112,14 +112,20 @@ public class ProcessLogger {
         }
 
         public void success(String result) {
-            finishWith("✅ " + type.label, result, NotificationVariant.LUMO_SUCCESS, "#2e7d32");
+            finishWith("✅ " + type.label, result, NotificationVariant.LUMO_SUCCESS, "#2e7d32", null, null);
+        }
+
+        /** Erfolg mit einem Knopf in der Meldung (z. B. „Ansehen“); sie bleibt dann länger stehen. */
+        public void success(String result, String actionLabel, Runnable action) {
+            finishWith("✅ " + type.label, result, NotificationVariant.LUMO_SUCCESS, "#2e7d32", actionLabel, action);
         }
 
         public void error(String message) {
-            finishWith("❌ " + type.label, message, NotificationVariant.LUMO_ERROR, "#c62828");
+            finishWith("❌ " + type.label, message, NotificationVariant.LUMO_ERROR, "#c62828", null, null);
         }
 
-        private void finishWith(String title, String result, NotificationVariant variant, String color) {
+        private void finishWith(String title, String result, NotificationVariant variant, String color,
+                                String actionLabel, Runnable action) {
             long ms = Duration.between(startTime, Instant.now()).toMillis();
             String duration = ms < 1000 ? ms + " ms" : String.format("%.1f s", ms / 1000.0);
             finished = true;
@@ -129,10 +135,18 @@ public class ProcessLogger {
 
                 Notification newNotification = new Notification();
                 newNotification.setPosition(Position.TOP_END);
-                newNotification.setDuration(6000);
+                newNotification.setDuration(action == null ? 6000 : 15000);
                 newNotification.addThemeVariants(variant);
 
                 VerticalLayout content = buildContent(title, location, result + "  (" + duration + ")", color);
+                if (action != null) {
+                    Button go = new Button(actionLabel, e -> {
+                        newNotification.close();
+                        action.run();
+                    });
+                    go.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                    content.add(go);
+                }
                 newNotification.add(content);
                 newNotification.open();
             });

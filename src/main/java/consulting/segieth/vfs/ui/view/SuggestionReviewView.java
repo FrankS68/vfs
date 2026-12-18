@@ -20,11 +20,15 @@ import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 
 import consulting.segieth.base.ui.MainLayout;
 import consulting.segieth.vfs.ai.AiSuggestionService;
+import consulting.segieth.vfs.ai.AiSuggestionService.Locked;
 import consulting.segieth.vfs.ai.AiSuggestionService.PathCount;
 import consulting.segieth.vfs.domain.ImageFile;
 import de.witchcafe.auth.CurrentUser;
@@ -34,13 +38,23 @@ import jakarta.annotation.security.PermitAll;
  * Seite „KI-Vorschläge“ (Menü, nur angemeldet): die Vorschläge der KI nach Tag
  * gruppiert. Pro Tag die Bilder als Kacheln, alle angehakt; falsche abhaken,
  * dann bekommen die angehakten den Tag und für die anderen ist der Vorschlag verworfen.
+ * Darunter, was nicht an die KI ging: Bilder mit Gesicht (gleich sperrbar) und die Sperren.
  */
 @Route(SuggestionReviewView.ROUTE)
 @PageTitle("KI-Vorschläge")
 @PermitAll
-public class SuggestionReviewView extends VerticalLayout {
+public class SuggestionReviewView extends VerticalLayout implements BeforeEnterObserver {
 
     public static final String ROUTE = "ki-vorschlaege";
+    /** {@code ?zeige=gesichter} oder {@code ?zeige=gesperrt} öffnet gleich die Kategorie. */
+    public static final String SHOW_PARAM = "zeige";
+    public static final String FACES = "gesichter";
+    public static final String LOCKED = "gesperrt";
+
+    /** Link auf die Seite mit einer Kategorie, z. B. aus der Meldung am Ende eines Laufs. */
+    public static QueryParameters show(String category) {
+        return QueryParameters.of(SHOW_PARAM, category);
+    }
 
     /** So viele Kacheln auf einmal; der Rest kommt nach dem Übernehmen. */
     static final int PAGE = 120;
@@ -61,7 +75,16 @@ public class SuggestionReviewView extends VerticalLayout {
         head.setWidthFull();
         head.setJustifyContentMode(JustifyContentMode.BETWEEN);
         add(head, body);
-        showOverview();
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        String category = event.getLocation().getQueryParameters().getSingleParameter(SHOW_PARAM).orElse("");
+        switch (category) {
+            case FACES -> showFaces();
+            case LOCKED -> showLocked();
+            default -> showOverview();
+        }
     }
 
     /** Menü-Abzeichen mit der Zahl der offenen Vorschläge auffrischen. */
@@ -76,6 +99,7 @@ public class SuggestionReviewView extends VerticalLayout {
         if (paths.isEmpty()) {
             body.add(new Paragraph("Keine offenen Vorschläge. Neue holst du über „✨ KI-Vorschläge holen“ "
                     + "im Kontextmenü eines Ordners im FileSystem Tree oder für ausgewählte Bilder in der Galerie."));
+            addHeldBack();
             return;
         }
         Paragraph intro = new Paragraph("Wähle einen Tag, prüfe die Bilder und übernimm ihn für die passenden. "
@@ -102,6 +126,182 @@ public class SuggestionReviewView extends VerticalLayout {
             row.setWidthFull();
             count.getStyle().set("margin-left", "auto");
             body.add(row);
+        }
+        addHeldBack();
+    }
+
+    /** Unter der Übersicht: was nicht an die KI ging. */
+    private void addHeldBack() {
+        Span title = new Span("Nicht an die KI gegangen");
+        title.getStyle().set("font-weight", "700").set("margin-top", "var(--lumo-space-l)");
+        body.add(title);
+        int faces = service.heldBackForFaces(userId).size();
+        List<Locked> locked = service.locked();
+        long images = locked.stream().filter(Locked::isImage).count();
+        long folders = locked.size() - images;
+        body.add(categoryRow("🙂 Mit Gesicht – nicht gesendet",
+                faces == 0 ? "keine" : faces + (faces == 1 ? " Bild" : " Bilder"),
+                faces > 0, this::showFaces));
+        String lockCount = locked.isEmpty() ? "nichts gesperrt"
+                : (folders > 0 ? folders + " Ordner" : "")
+                  + (folders > 0 && images > 0 ? ", " : "")
+                  + (images > 0 ? images + (images == 1 ? " Bild" : " Bilder") : "");
+        body.add(categoryRow("🔒 Nie an KI senden", lockCount, !locked.isEmpty(), this::showLocked));
+    }
+
+    private static HorizontalLayout categoryRow(String name, String count, boolean enabled, Runnable open) {
+        Span label = new Span(name);
+        label.getStyle().set("font-weight", "600");
+        Span info = new Span(count);
+        info.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "0.9em").set("margin-left", "auto");
+        Button show = new Button("Ansehen", e -> open.run());
+        show.addThemeVariants(ButtonVariant.LUMO_SMALL);
+        show.setEnabled(enabled);
+        show.getElement().setAttribute("aria-label", name + " ansehen");
+        HorizontalLayout row = new HorizontalLayout(label, info, show);
+        row.setDefaultVerticalComponentAlignment(HorizontalLayout.Alignment.CENTER);
+        row.getStyle().set("padding", "4px 0").set("border-bottom", "1px solid var(--lumo-contrast-10pct)");
+        row.setWidthFull();
+        return row;
+    }
+
+    /** Kopfzeile einer Unterseite: zurück, Titel, Infotext, alle an/ab. */
+    private HorizontalLayout subHead(String title, String info, Map<Long, Checkbox> checks) {
+        Span t = new Span(title);
+        t.getStyle().set("font-weight", "700").set("font-size", "1.1em");
+        Span i = new Span(info);
+        i.getStyle().set("color", "var(--lumo-secondary-text-color)");
+        Button back = new Button("← Übersicht", e -> showOverview());
+        back.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        HorizontalLayout head = new HorizontalLayout(back, t, i);
+        if (!checks.isEmpty()) {
+            Button allOn = new Button("Alle anhaken", e -> checks.values().forEach(c -> c.setValue(true)));
+            Button allOff = new Button("Alle abhaken", e -> checks.values().forEach(c -> c.setValue(false)));
+            allOn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            allOff.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            head.add(allOn, allOff);
+        }
+        head.setDefaultVerticalComponentAlignment(HorizontalLayout.Alignment.CENTER);
+        head.setWidthFull();
+        head.setFlexGrow(1, i);
+        return head;
+    }
+
+    private static Paragraph hint(String text) {
+        Paragraph hint = new Paragraph(text);
+        hint.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "0.85em").set("margin", "0");
+        return hint;
+    }
+
+    /** Kacheln mit Häkchen; {@code onToggle} nach jeder Änderung. */
+    private static FlexLayout tiles(List<ImageFile> images, boolean checked, Map<Long, Checkbox> checks, Runnable onToggle) {
+        FlexLayout tiles = new FlexLayout();
+        tiles.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        tiles.getStyle().set("gap", "10px");
+        for (ImageFile image : images) {
+            Checkbox cb = new Checkbox(checked);
+            cb.getElement().setAttribute("aria-label", image.getName());
+            checks.put(image.getId(), cb);
+            Div tile = tile(image, cb);
+            tile.getStyle().set("opacity", checked ? "1" : "0.6");
+            cb.addValueChangeListener(e -> {
+                tile.getStyle().set("opacity", e.getValue() ? "1" : "0.6");
+                onToggle.run();
+            });
+            tiles.add(tile);
+        }
+        return tiles;
+    }
+
+    /** Bilder, die wegen eines Gesichts hiergeblieben sind: angehakte gleich sperren. */
+    private void showFaces() {
+        body.removeAll();
+        List<ImageFile> all = service.heldBackForFaces(userId);
+        Map<Long, Checkbox> checks = new LinkedHashMap<>();
+        if (all.isEmpty()) {
+            body.add(subHead("🙂 Mit Gesicht – nicht gesendet", "", checks),
+                    new Paragraph("Keine Bilder zurückgehalten (gesperrte stehen unter „🔒 Nie an KI senden“)."));
+            return;
+        }
+        List<ImageFile> shown = all.size() > PAGE ? all.subList(0, PAGE) : all;
+        String info = all.size() > shown.size()
+                ? "die ersten " + shown.size() + " von " + all.size() + " Bildern"
+                : all.size() + (all.size() == 1 ? " Bild" : " Bilder");
+        Button lock = new Button();
+        lock.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        Runnable label = () -> {
+            long on = checks.values().stream().filter(Checkbox::getValue).count();
+            lock.setText("🔒 " + on + (on == 1 ? " Bild" : " Bilder") + " sperren");
+            lock.setEnabled(on > 0);
+        };
+        FlexLayout grid = tiles(shown, true, checks, label);
+        label.run();
+        lock.addClickListener(e -> {
+            List<Long> ids = new ArrayList<>();
+            checks.forEach((id, cb) -> { if (cb.getValue()) ids.add(id); });
+            int n = service.lockAll(ids, userId);
+            Notification.show("🔒 " + n + (n == 1 ? " Bild geht" : " Bilder gehen") + " nie an eine KI", 3000,
+                    Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            showFaces();
+        });
+        body.add(subHead("🙂 Mit Gesicht – nicht gesendet", info, checks),
+                hint("Auf diesen Bildern hat VFS (auf diesem Rechner) ein Gesicht gefunden; sie gingen nicht an die KI. "
+                        + "Gesperrt gehen sie auch nie hinaus, wenn der Gesichtsschutz einmal aus ist oder ein neuer "
+                        + "Lauf sie nicht erkennt. Abhaken, was nicht gesperrt werden soll (Klick aufs Bild)."),
+                new HorizontalLayout(lock), grid);
+    }
+
+    /** Alles mit „🔒 Nie an KI senden“: Ordner als Liste, Bilder als Kacheln. */
+    private void showLocked() {
+        body.removeAll();
+        List<Locked> locked = service.locked();
+        Map<Long, Checkbox> checks = new LinkedHashMap<>();
+        List<ImageFile> images = locked.stream().filter(Locked::isImage).map(l -> (ImageFile) l.node()).toList();
+        List<Locked> others = locked.stream().filter(l -> !l.isImage()).toList();
+        body.add(subHead("🔒 Nie an KI senden", locked.size() + (locked.size() == 1 ? " Eintrag" : " Einträge"), checks),
+                hint("Gilt für alle Benutzer und für alles unter einem gesperrten Ordner, auch für ein Modell auf "
+                        + "diesem Rechner. Sperren im Kontextmenü des FileSystem Tree oder in der Galerie."));
+        if (locked.isEmpty()) {
+            body.add(new Paragraph("Nichts gesperrt."));
+            return;
+        }
+        for (Locked l : others) {
+            Span address = new Span((l.node() == null ? "" : "📁 ") + l.lock().getAddress());
+            address.getStyle().set("overflow-wrap", "anywhere");
+            Button remove = new Button("Aufheben", e -> {
+                service.unlock(l.lock().getId());
+                showLocked();
+            });
+            remove.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+            remove.getElement().setAttribute("aria-label", "Sperre für " + l.lock().getAddress() + " aufheben");
+            HorizontalLayout row = new HorizontalLayout(address, remove);
+            row.setWidthFull();
+            row.setFlexGrow(1, address);
+            row.setDefaultVerticalComponentAlignment(HorizontalLayout.Alignment.CENTER);
+            row.getStyle().set("border-bottom", "1px solid var(--lumo-contrast-10pct)").set("padding", "2px 0");
+            body.add(row);
+        }
+        if (!images.isEmpty()) {
+            List<ImageFile> shown = images.size() > PAGE ? images.subList(0, PAGE) : images;
+            Button unlock = new Button();
+            unlock.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            Runnable label = () -> {
+                long on = checks.values().stream().filter(Checkbox::getValue).count();
+                unlock.setText("🔓 Sperre für " + on + (on == 1 ? " Bild" : " Bilder") + " aufheben");
+                unlock.setEnabled(on > 0);
+            };
+            FlexLayout grid = tiles(shown, false, checks, label);
+            label.run();
+            unlock.addClickListener(e -> {
+                List<Long> ids = new ArrayList<>();
+                checks.forEach((id, cb) -> { if (cb.getValue()) ids.add(id); });
+                service.unlockAll(ids);
+                showLocked();
+            });
+            Span title = new Span(images.size() + (images.size() == 1 ? " gesperrtes Bild" : " gesperrte Bilder")
+                    + (images.size() > shown.size() ? " (die ersten " + shown.size() + ")" : ""));
+            title.getStyle().set("font-weight", "600").set("margin-top", "var(--lumo-space-m)");
+            body.add(title, hint("Anhaken, was wieder an die KI darf."), new HorizontalLayout(unlock), grid);
         }
     }
 

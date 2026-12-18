@@ -261,6 +261,61 @@ public class AiSuggestionService {
         locks.deleteById(lockId);
     }
 
+    /** Sperrt die Dateien; schon gesperrte (auch über einen Ordner) bleiben, wie sie sind. */
+    @Transactional
+    public int lockAll(Collection<Long> fileIds, String userId) {
+        List<AiLock> all = locks.findAll();
+        int n = 0;
+        for (FileNode node : fileNodes.findAllById(fileIds)) {
+            if (all.stream().anyMatch(l -> l.covers(node.getSystem(), node.getAddress()))) continue;
+            lock(node, userId);
+            n++;
+        }
+        return n;
+    }
+
+    /** Hebt die eigenen Sperren der Dateien auf. */
+    @Transactional
+    public int unlockAll(Collection<Long> fileIds) {
+        int n = 0;
+        for (FileNode node : fileNodes.findAllById(fileIds)) if (unlock(node)) n++;
+        return n;
+    }
+
+    /** Eine Sperre mit der Datei oder dem Ordner dazu ({@code null}, wenn VFS die Adresse nicht mehr kennt). */
+    public record Locked(AiLock lock, @Nullable FileNode node) {
+        public boolean isImage() {
+            return node instanceof ImageFile;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Locked> locked() {
+        return locks.findAllByOrderBySystemAscAddressAsc().stream()
+                .map(l -> new Locked(l, Optional.ofNullable(fileNodes.findByAddress(l.getAddress()))
+                        .filter(n -> n.getSystem().equals(l.getSystem())).orElse(null)))
+                .toList();
+    }
+
+    /**
+     * Bilder, die ein Lauf dieses Benutzers wegen eines Gesichts nicht gesendet hat und die
+     * noch nicht gesperrt sind.
+     */
+    @Transactional(readOnly = true)
+    public List<ImageFile> heldBackForFaces(String userId) {
+        List<Long> ids = analyses.findIdsByModel(userId, FACE_MARK);
+        if (ids.isEmpty()) return List.of();
+        List<AiLock> all = locks.findAll();
+        List<ImageFile> found = new ArrayList<>();
+        for (int i = 0; i < ids.size(); i += 1000) {
+            found.addAll(images.findAllById(ids.subList(i, Math.min(ids.size(), i + 1000))));
+        }
+        return found.stream()
+                .filter(img -> all.stream().noneMatch(l -> l.covers(img.getSystem(), img.getAddress())))
+                .sorted(java.util.Comparator.comparing(ImageFile::getAddress))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<AiLock> allLocks() {
         return locks.findAllByOrderBySystemAscAddressAsc();
