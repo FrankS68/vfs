@@ -10,6 +10,11 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+## 1.1.1 – 2026-12-18
+
+Vor dem KI-Lauf sehen, was hinausgehen würde, doppelt aufgenommene Ordner zusammenführen und
+KI-Vorschläge auch mit Reasoning-Modellen (etwa bei Mistral).
+
 ### Neu
 
 - **„🙂 Nur prüfen“ vor dem KI-Lauf:** In der Rückfrage vor einem Lauf prüft VFS Sperren und Gesichter auf
