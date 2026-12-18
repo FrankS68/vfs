@@ -33,7 +33,8 @@ public class ProcessLogger {
         THUMBNAIL("🖼 Thumbnails"),
         TRASH("🗑 In Trash"),
         REMOVE("❌ Aus VFS entfernen"),
-        AUTOTAG("🏷 Automatisch verschlagworten");
+        AUTOTAG("🏷 Automatisch verschlagworten"),
+        AI("✨ KI-Vorschläge");
 
         final String label;
         ProcessType(String label) { this.label = label; }
@@ -44,8 +45,13 @@ public class ProcessLogger {
      * mit dem der Prozess als abgeschlossen oder fehlgeschlagen markiert werden kann.
      */
     public ProcessHandle start(UI ui, ProcessType type, String location) {
+        return start(ui, type, location, null);
+    }
+
+    /** Wie {@link #start(UI, ProcessType, String)}, mit Knopf „Stoppen“, solange der Prozess läuft. */
+    public ProcessHandle start(UI ui, ProcessType type, String location, Runnable onCancel) {
         Instant startTime = Instant.now();
-        ProcessHandle handle = new ProcessHandle(ui, type, location, startTime);
+        ProcessHandle handle = new ProcessHandle(ui, type, location, startTime, onCancel);
         ui.access(handle::showStarted);
         return handle;
     }
@@ -60,12 +66,14 @@ public class ProcessLogger {
         private Span runningDetail;
         /** Ab success/error zählt kein Zwischenstand mehr (der käme sonst nach dem Ende an). */
         private volatile boolean finished;
+        private final Runnable onCancel;
 
-        ProcessHandle(UI ui, ProcessType type, String location, Instant startTime) {
+        ProcessHandle(UI ui, ProcessType type, String location, Instant startTime, Runnable onCancel) {
             this.ui = ui;
             this.type = type;
             this.location = location;
             this.startTime = startTime;
+            this.onCancel = onCancel;
         }
 
         void showStarted() {
@@ -80,6 +88,16 @@ public class ProcessLogger {
                     "#666");
 
             runningDetail = (Span) content.getComponentAt(2);
+            if (onCancel != null) {
+                Button stop = new Button("Stoppen", VaadinIcon.STOP.create());
+                stop.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+                stop.addClickListener(e -> {
+                    stop.setEnabled(false);
+                    stop.setText("Wird gestoppt …");
+                    onCancel.run();
+                });
+                content.add(stop);
+            }
             notification.add(content);
             notification.open();
         }

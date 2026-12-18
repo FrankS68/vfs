@@ -68,4 +68,13 @@ public interface ImageRepository extends JpaRepository<ImageFile, Long>, JpaSpec
     @Query("SELECT i FROM ImageFile i WHERE i.address LIKE CONCAT(:folderAddress, '%')")
     Slice<ImageFile> findByFolder(@org.springframework.data.repository.query.Param("folderAddress") String folderAddress, Pageable pageable);
 
+    /**
+     * IDs der Bilder (keine Videos, keine Musik) unter einem Ordner, auch tiefer;
+     * {@code prefix} ist die Ordneradresse samt Trenner am Ende.
+     */
+    @Query("SELECT i.id FROM ImageFile i WHERE i.system = :system AND i.type NOT IN ('video', 'audio') "
+         + "AND LENGTH(i.address) > LENGTH(:prefix) AND SUBSTRING(i.address, 1, LENGTH(:prefix)) = :prefix "
+         + "ORDER BY i.address")
+    List<Long> findPictureIdsUnder(@org.springframework.data.repository.query.Param("system") String system,
+                                   @org.springframework.data.repository.query.Param("prefix") String prefix);
 }

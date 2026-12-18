@@ -31,6 +31,7 @@ import com.vaadin.flow.router.PreserveOnRefresh;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
+import consulting.segieth.vfs.ai.AiSuggestionService;
 import consulting.segieth.vfs.autotag.AutoTagService;
 import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.domain.ImageFile;
@@ -80,6 +81,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
     private final FolderOpenService folderOpenService;
     private final FileSystemRemovalService removalService;
     private final AutoTagService autoTagService;
+    private final AiSuggestionService aiService;
     /** Ordner aus {@code ?open=}, der nach dem Anhängen an die UI geöffnet wird */
     private String pendingOpen;
 
@@ -92,9 +94,11 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                                ImageService imageService, HashService hashService,
                                FolderOpenService folderOpenService,
                                FileSystemRemovalService removalService,
-                               AutoTagService autoTagService) {
+                               AutoTagService autoTagService,
+                               AiSuggestionService aiService) {
         super(fsService);
         this.autoTagService = autoTagService;
+        this.aiService = aiService;
         this.folderOpenService = folderOpenService;
         this.removalService = removalService;
         this.treeService = treeService;
@@ -446,7 +450,12 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
                  .ifPresent(n -> autoTag(n.getFileNode())));
 
+        var aiItem = contextMenu.addItem("✨ KI-Vorschläge holen …", event ->
+            event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
+                 .ifPresent(n -> suggest(n.getFileNode())));
+
         scanItem.setVisible(canEdit);
+        aiItem.setVisible(canEdit);
         tagItem.setVisible(canEdit);
         autoTagItem.setVisible(canEdit);
         moveItem.setVisible(canEdit);
@@ -481,6 +490,17 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             thread.setDaemon(true);
             thread.start();
         }).open();
+    }
+
+    /** KI-Vorschläge für die Bilder in einem Ordner (auch tiefer) oder ein einzelnes Bild. */
+    private void suggest(FileNode target) {
+        if (target instanceof ImageFile image ? !image.isPicture() : "file".equals(target.getType())) {
+            Notification.show("Nur für Ordner und Bilder", 3000, Notification.Position.BOTTOM_START);
+            return;
+        }
+        String user = currentUser.require().getUserId().toString();
+        String what = target instanceof ImageFile ? "„" + target.getName() + "“" : "„" + target.getName() + "“ und Unterordnern";
+        AiRuns.start(aiService, processLogger, user, what, target.getAddress(), again -> aiService.candidates(target, user, again), () -> {});
     }
 
     private void scanSelected() {

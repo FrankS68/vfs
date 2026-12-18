@@ -42,12 +42,14 @@ import com.vaadin.flow.router.Route;
 import org.springframework.beans.factory.ObjectProvider;
 
 import consulting.segieth.DesktopLauncher;
+import consulting.segieth.vfs.ai.AiSuggestionService;
 import consulting.segieth.vfs.domain.ImageFile;
 import consulting.segieth.vfs.domain.Tag;
 import consulting.segieth.vfs.domain.TagRepository;
 import consulting.segieth.vfs.service.DuplicateService;
 import consulting.segieth.vfs.service.ImageService;
 import consulting.segieth.vfs.service.MoveService;
+import consulting.segieth.vfs.service.ProcessLogger;
 import consulting.segieth.vfs.service.TagService;
 import consulting.segieth.vfs.service.TreeService;
 import de.witchcafe.auth.AppUserInfo;
@@ -69,6 +71,10 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
     private final MoveService moveService;
     private final TreeService treeService;
     private final TagRepository tagRepository;
+    private final AiSuggestionService aiService;
+    private final ProcessLogger processLogger;
+    /** „✨ Vorschläge prüfen (n)“, nur sichtbar, wenn es offene KI-Vorschläge gibt. */
+    private final Button aiReviewBtn = new Button();
     /** Datei im Standardprogramm öffnen; nur im Desktop-Betrieb, sonst {@code null}. */
     private final java.util.function.Consumer<java.io.File> openExternally;
 
@@ -154,8 +160,11 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
 
     public GalleryView(ImageService service, TagService tagService, CurrentUser currentUser,
                        MoveService moveService, TreeService treeService, TagRepository tagRepository,
-                       ObjectProvider<DesktopLauncher> desktopLauncher) {
+                       ObjectProvider<DesktopLauncher> desktopLauncher,
+                       AiSuggestionService aiService, ProcessLogger processLogger) {
         this.service = service;
+        this.aiService = aiService;
+        this.processLogger = processLogger;
         DesktopLauncher launcher = desktopLauncher.getIfAvailable();
         this.openExternally = launcher == null ? null : file -> launcher.openWithSystem(file.toPath());
         this.tagService = tagService;
@@ -207,7 +216,15 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 "Alle Treffer auswählen, auch die noch nicht geladenen. Einzeln: Strg+Klick, Bereich: Shift+Klick");
         selectAllBtn.setVisible(canEdit);
 
-        HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton, untaggedOnly, selectAllBtn);
+        aiReviewBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        aiReviewBtn.getElement().setAttribute("title", "Tag-Vorschläge der KI ansehen und übernehmen");
+        aiReviewBtn.addClickListener(e -> new SuggestionReviewDialog(aiService, userId(), () -> {
+            refreshAiButton();
+            if (untaggedOnly.getValue()) startSearch();
+        }).open());
+        aiReviewBtn.setVisible(false);
+
+        HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton, untaggedOnly, selectAllBtn, aiReviewBtn);
         searchBar.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         searchBar.setWidthFull();
 
@@ -223,10 +240,15 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         tagSelectedBtn.setVisible(canEdit);
         moveSelectedBtn.setVisible(canEdit);
 
+        Button aiSelectedBtn = new Button("✨ KI-Vorschläge holen", e -> suggestForSelected());
+        aiSelectedBtn.addThemeVariants(ButtonVariant.LUMO_SMALL);
+        aiSelectedBtn.getElement().setAttribute("title", "Die KI schlägt Tags für die ausgewählten Bilder vor");
+        aiSelectedBtn.setVisible(canEdit);
+
         Button clearSelectionBtn = new Button("✕ Auswahl aufheben", e -> clearSelection());
         clearSelectionBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
 
-        selectionBar = new HorizontalLayout(selectionLabel, tagSelectedBtn, moveSelectedBtn, clearSelectionBtn);
+        selectionBar = new HorizontalLayout(selectionLabel, tagSelectedBtn, aiSelectedBtn, moveSelectedBtn, clearSelectionBtn);
         selectionBar.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         selectionBar.getStyle()
                 .set("background", "var(--lumo-primary-color-10pct)")
@@ -257,6 +279,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
     @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
+        refreshAiButton();
         startSearch();
     }
 
@@ -477,6 +500,28 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         }).open();
     }
 
+    private String userId() {
+        return currentUser.require().getUserId().toString();
+    }
+
+    /** Knopf „✨ Vorschläge prüfen (n)“ auf den Stand der Datenbank bringen. */
+    private void refreshAiButton() {
+        if (!canEdit) return;
+        long open = aiService.countOpen(userId());
+        aiReviewBtn.setText("✨ Vorschläge prüfen (" + open + ")");
+        aiReviewBtn.setVisible(open > 0);
+    }
+
+    private void suggestForSelected() {
+        if (selected.isEmpty()) return;
+        List<ImageFile> nodes = new ArrayList<>(selected.values());
+        String what = nodes.size() == 1 ? "„" + nodes.get(0).getName() + "“" : "der Auswahl";
+        String label = nodes.size() == 1 ? nodes.get(0).getAddress() : nodes.size() + " ausgewählte Dateien";
+        String user = userId();
+        AiRuns.start(aiService, processLogger, user, what, label,
+                again -> aiService.candidates(nodes, user, again), this::refreshAiButton);
+    }
+
     private void moveSelected() {
         if (selected.isEmpty()) return;
         new TreePickerDialog(treeService, targetDir -> {
@@ -506,6 +551,20 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         if (has) tagService.removeTagFromAll(List.of(file), tag);
         else tagService.addTagToAll(List.of(file), tag);
         refresh.run();
+    }
+
+    /** KI-Vorschlag im Bild-Dialog: Klick übernimmt, ✕ verwirft. */
+    private static Component suggestionChip(String path, Runnable accept, Runnable reject, Runnable refresh) {
+        Button take = new Button("✨ " + path, e -> { accept.run(); refresh.run(); });
+        take.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_CONTRAST, ButtonVariant.LUMO_TERTIARY);
+        take.getElement().setAttribute("title", "KI-Vorschlag: klicken zum Übernehmen");
+        Button drop = new Button("✕", e -> { reject.run(); refresh.run(); });
+        drop.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+        drop.getElement().setAttribute("aria-label", "Vorschlag " + path + " verwerfen");
+        Span chip = new Span(take, drop);
+        chip.getStyle().set("border", "1px dashed var(--lumo-contrast-30pct)").set("border-radius", "12px")
+                .set("display", "inline-flex").set("align-items", "center");
+        return chip;
     }
 
     private static Span tagChip(String text, boolean own) {
@@ -610,6 +669,13 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
                 new TagDialog(List.<consulting.segieth.vfs.domain.FileNode>of(current), tagService, user, showTags[0]).open());
             editTagsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
             tagRow.add(editTagsBtn);
+            String uid = user.getUserId().toString();
+            for (String path : aiService.openFor(current.getId(), uid)) {
+                tagRow.add(suggestionChip(path,
+                        () -> aiService.accept(uid, path, List.of(current.getId()), false),
+                        () -> aiService.reject(uid, path, List.of(current.getId())),
+                        () -> { showTags[0].run(); refreshAiButton(); }));
+            }
 
             quick[0] = RecentTags.current().from(tagService.getAllTags(user));
             if (quick[0].isEmpty()) {

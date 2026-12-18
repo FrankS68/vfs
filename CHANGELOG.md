@@ -22,6 +22,12 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
   Durchblättern im Bilddialog liegen die zuletzt vergebenen Tags auf den Tasten 1–9.
 - **Tags an Ordnern gelten für alles darin**, auch in Unterordnern, in Galerie und Triage nach Tag.
 - **Filter „Nur ohne Tags“** in der Galerie, um gezielt den Rest abzuarbeiten.
+- **KI-Vorschläge mit eigenem Zugang:** Ein Sprachmodell mit Bildverständnis schlägt Tags vor, bevorzugt
+  aus den vorhandenen. In den KI-Einstellungen trägt jeder seinen Anbieter und Schlüssel ein (Mistral,
+  OpenAI, OpenRouter, jeder OpenAI-kompatible Dienst oder ein lokales Ollama), mit „Verbindung testen“.
+  Starten über das Kontextmenü eines Ordners oder für ausgewählte Bilder in der Galerie; „Stoppen“ hält
+  den Lauf an. Vergeben wird erst nach dem Prüfen: „✨ Vorschläge prüfen“ zeigt pro Tag die Bilder, was
+  nicht passt, wird abgehakt und verworfen. Im Bilddialog lassen sich Vorschläge einzeln übernehmen.
 
 ### Behoben
 
