@@ -12,7 +12,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
-/** Ohne Anmeldung nur aus dem Heimnetz: spiekeroog.fritz.box ja, computer.segieth.cologne nein. */
+/** Nur aus dem Heimnetz: spiekeroog.fritz.box ja, computer.segieth.cologne nein. */
 class HomeNetworkTest {
 
     private final HomeNetwork net = new HomeNetwork(List.of(" vfs.heim ", ""));

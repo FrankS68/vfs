@@ -21,7 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * <ul>
  * <li>die Adresse im Browser ist intern: eine interne IP-Adresse, {@code localhost}, ein Name
  * ohne Punkt, einer unter {@code .fritz.box}, {@code .local}, {@code .lan}, {@code .home.arpa},
- * {@code .internal} oder einer aus {@code vfs.anonym.hosts};</li>
+ * {@code .internal} oder einer aus {@code vfs.zugriff.hosts};</li>
  * <li>die Verbindung kommt aus dem Heimnetz: die echte Gegenstelle (nicht, was ein Absender in
  * {@code X-Forwarded-For} behauptet) und, über einen Proxy, auch jeder weitergereichte Absender
  * hat eine interne Adresse.</li>
