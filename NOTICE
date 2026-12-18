@@ -6,3 +6,14 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 src/main/resources/geo/orte.tsv.gz is derived from GeoNames (https://www.geonames.org),
 licensed under the Creative Commons Attribution 4.0 License
 (https://creativecommons.org/licenses/by/4.0/).
+
+src/main/resources/ai/ultraface-rfb-640.onnx is the face detection model
+"version-RFB-640" from Ultra-Light-Fast-Generic-Face-Detector-1MB
+(https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB),
+Copyright (c) 2019 linzai, licensed under the MIT License.
+
+ONNX Runtime (https://onnxruntime.ai) is Copyright (c) Microsoft Corporation,
+licensed under the MIT License.
+
+src/test/resources/ai/astronaut.jpg is derived from the NASA photograph of
+astronaut Eileen Collins (public domain), as distributed with scikit-image.

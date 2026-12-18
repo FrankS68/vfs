@@ -31,6 +31,7 @@ import com.vaadin.flow.router.PreserveOnRefresh;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
+import consulting.segieth.vfs.ai.AiLock;
 import consulting.segieth.vfs.ai.AiSuggestionService;
 import consulting.segieth.vfs.autotag.AutoTagService;
 import consulting.segieth.vfs.domain.FileNode;
@@ -82,6 +83,8 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
     private final FileSystemRemovalService removalService;
     private final AutoTagService autoTagService;
     private final AiSuggestionService aiService;
+    /** Alle KI-Sperren, für das 🔒 in der Liste und das Kontextmenü. */
+    private List<AiLock> aiLocks;
     /** Ordner aus {@code ?open=}, der nach dem Anhängen an die UI geöffnet wird */
     private String pendingOpen;
 
@@ -99,6 +102,7 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         super(fsService);
         this.autoTagService = autoTagService;
         this.aiService = aiService;
+        this.aiLocks = aiService.allLocks();
         this.folderOpenService = folderOpenService;
         this.removalService = removalService;
         this.treeService = treeService;
@@ -148,6 +152,20 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
                 }
             });
             return icon;
+        }).setHeader("").setWidth("50px").setFlexGrow(0);
+
+        // 🔒 = nie an KI senden (eigene Sperre kräftig, geerbte blass)
+        fileSystemTree.addComponentColumn(node -> {
+            if (node == TAG_ROOT || node instanceof TagNode || node.getFileNode() == null) return new Span();
+            AiLock lock = lockFor(node.getFileNode());
+            if (lock == null) return new Span();
+            boolean own = lock.getAddress().equals(node.getFileNode().getAddress());
+            Icon mark = VaadinIcon.LOCK.create();
+            mark.setSize("1em");
+            mark.setColor(own ? "var(--lumo-body-text-color)" : "var(--lumo-tertiary-text-color)");
+            mark.getElement().setAttribute("title", own ? "Nie an KI senden"
+                    : "Nie an KI senden (über „" + lastSegment(lock.getAddress()) + "“)");
+            return mark;
         }).setHeader("").setWidth("50px").setFlexGrow(0);
 
 
@@ -454,8 +472,23 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
             event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
                  .ifPresent(n -> suggest(n.getFileNode())));
 
+        var lockItem = contextMenu.addItem("🔒 Nie an KI senden", event ->
+            event.getItem().filter(n -> n != TAG_ROOT && !(n instanceof TagNode) && n.getFileNode() != null)
+                 .ifPresent(n -> toggleLock(n.getFileNode())));
+        // Text je nach Zeile: sperren, eigene Sperre aufheben oder gesperrt über einen Ordner darüber
+        contextMenu.setDynamicContentHandler(node -> {
+            FileNode file = node == null || node == TAG_ROOT || node instanceof TagNode ? null : node.getFileNode();
+            AiLock lock = file == null ? null : lockFor(file);
+            lockItem.setEnabled(file != null && (lock == null || lock.getAddress().equals(file.getAddress())));
+            lockItem.setText(lock == null ? "🔒 Nie an KI senden"
+                    : lock.getAddress().equals(file.getAddress()) ? "🔓 KI-Sperre aufheben"
+                    : "🔒 Gesperrt über „" + lastSegment(lock.getAddress()) + "“");
+            return true;
+        });
+
         scanItem.setVisible(canEdit);
         aiItem.setVisible(canEdit);
+        lockItem.setVisible(canEdit);
         tagItem.setVisible(canEdit);
         autoTagItem.setVisible(canEdit);
         moveItem.setVisible(canEdit);
@@ -492,10 +525,46 @@ public class FileSystemTreeView extends FileSystemView implements BeforeEnterObs
         }).open();
     }
 
+    /** Sperre aus dem Zwischenspeicher (der wird bei jeder Änderung neu geladen). */
+    private AiLock lockFor(FileNode node) {
+        return aiLocks.stream()
+                .filter(l -> l.covers(node.getSystem(), node.getAddress()))
+                .min(java.util.Comparator.comparingInt(l -> l.getAddress().length()))
+                .orElse(null);
+    }
+
+    private static String lastSegment(String address) {
+        String a = address.replaceAll("[\\\\/]+$", "");
+        int i = Math.max(a.lastIndexOf('/'), a.lastIndexOf('\\'));
+        return i < 0 ? a : a.substring(i + 1);
+    }
+
+    /** „🔒 Nie an KI senden“ an- oder ausschalten; gilt für alle Benutzer. */
+    private void toggleLock(FileNode target) {
+        String text;
+        if (aiService.unlock(target)) {
+            text = "🔓 „" + target.getName() + "“ darf wieder an die KI";
+        } else {
+            aiService.lock(target, currentUser.require().getUserId().toString());
+            text = "🔒 „" + target.getName() + "“" + (target instanceof ImageFile ? "" : " samt Unterordnern")
+                    + " geht nie an eine KI";
+        }
+        aiLocks = aiService.allLocks();
+        fileSystemTree.getDataProvider().refreshAll();
+        Notification.show(text, 3000, Notification.Position.BOTTOM_START);
+    }
+
     /** KI-Vorschläge für die Bilder in einem Ordner (auch tiefer) oder ein einzelnes Bild. */
     private void suggest(FileNode target) {
         if (target instanceof ImageFile image ? !image.isPicture() : "file".equals(target.getType())) {
             Notification.show("Nur für Ordner und Bilder", 3000, Notification.Position.BOTTOM_START);
+            return;
+        }
+        AiLock lock = lockFor(target);
+        if (lock != null) {
+            Notification.show("🔒 „" + target.getName() + "“ ist gesperrt: nie an KI senden"
+                    + (lock.getAddress().equals(target.getAddress()) ? "" : " (über „" + lastSegment(lock.getAddress()) + "“)"),
+                    4000, Notification.Position.MIDDLE);
             return;
         }
         String user = currentUser.require().getUserId().toString();

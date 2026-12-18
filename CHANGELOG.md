@@ -29,6 +29,13 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
   Starten über das Kontextmenü eines Ordners oder für ausgewählte Bilder in der Galerie; „Stoppen“ hält
   den Lauf an. Vergeben wird erst nach dem Prüfen: „✨ Vorschläge prüfen“ zeigt pro Tag die Bilder, was
   nicht passt, wird abgehakt und verworfen. Im Bilddialog lassen sich Vorschläge einzeln übernehmen.
+- **Gesichtsschutz für die KI:** Bevor ein Bild an einen Anbieter im Internet geht, sucht VFS auf dem
+  eigenen Rechner nach Gesichtern; Bilder mit Gesicht bleiben hier (abschaltbar in den KI-Einstellungen,
+  Vorgabe: an). Das Windows-Paket wird dafür etwa 7 MB größer.
+- **„🔒 Nie an KI senden“** für Ordner (samt allem darunter) und Bilder: im Kontextmenü des Trees und für
+  ausgewählte Bilder in der Galerie, für alle Benutzer. Ein Schloss im Tree zeigt die Sperre, die Liste
+  zum Aufheben steht in den KI-Einstellungen.
+- **„KI-Vorschläge“ im Menü**, mit der Zahl der offenen Vorschläge: eigene Seite zum Prüfen statt des Dialogs.
 
 ### Geändert
 

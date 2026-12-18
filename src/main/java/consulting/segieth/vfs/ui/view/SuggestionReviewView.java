@@ -9,8 +9,8 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
@@ -20,40 +20,53 @@ import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+
+import consulting.segieth.base.ui.MainLayout;
 import consulting.segieth.vfs.ai.AiSuggestionService;
 import consulting.segieth.vfs.ai.AiSuggestionService.PathCount;
 import consulting.segieth.vfs.domain.ImageFile;
+import de.witchcafe.auth.CurrentUser;
+import jakarta.annotation.security.PermitAll;
 
 /**
- * „Vorschläge prüfen“: die Vorschläge der KI nach Tag gruppiert. Pro Tag die
- * Bilder als Kacheln, alle angehakt; falsche abhaken, dann bekommen die
- * angehakten den Tag und für die anderen ist der Vorschlag verworfen.
+ * Seite „KI-Vorschläge“ (Menü, nur angemeldet): die Vorschläge der KI nach Tag
+ * gruppiert. Pro Tag die Bilder als Kacheln, alle angehakt; falsche abhaken,
+ * dann bekommen die angehakten den Tag und für die anderen ist der Vorschlag verworfen.
  */
-class SuggestionReviewDialog extends Dialog {
+@Route(SuggestionReviewView.ROUTE)
+@PageTitle("KI-Vorschläge")
+@PermitAll
+public class SuggestionReviewView extends VerticalLayout {
+
+    public static final String ROUTE = "ki-vorschlaege";
 
     /** So viele Kacheln auf einmal; der Rest kommt nach dem Übernehmen. */
     static final int PAGE = 120;
 
     private final AiSuggestionService service;
     private final String userId;
-    private final Runnable onChange;
     private final Checkbox publicTags = new Checkbox("Neue Tags öffentlich");
     private final VerticalLayout body = new VerticalLayout();
 
-    SuggestionReviewDialog(AiSuggestionService service, String userId, Runnable onChange) {
+    public SuggestionReviewView(AiSuggestionService service, CurrentUser currentUser) {
         this.service = service;
-        this.userId = userId;
-        this.onChange = onChange;
-        setHeaderTitle("✨ KI-Vorschläge prüfen");
-        setWidth("min(1100px, 95vw)");
-        setHeight("85vh");
+        this.userId = currentUser.require().getUserId().toString();
+        setMaxWidth("1100px");
         body.setPadding(false);
-        add(body);
-        Button close = new Button("Fertig", e -> close());
-        close.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        getFooter().add(publicTags, close);
-        publicTags.getStyle().set("margin-right", "auto");
+        publicTags.setTooltipText("Tags, die beim Übernehmen neu angelegt werden, sehen auch andere Benutzer");
+        HorizontalLayout head = new HorizontalLayout(new H2("✨ KI-Vorschläge"), publicTags);
+        head.setDefaultVerticalComponentAlignment(HorizontalLayout.Alignment.BASELINE);
+        head.setWidthFull();
+        head.setJustifyContentMode(JustifyContentMode.BETWEEN);
+        add(head, body);
         showOverview();
+    }
+
+    /** Menü-Abzeichen mit der Zahl der offenen Vorschläge auffrischen. */
+    private void onChange() {
+        getUI().ifPresent(MainLayout::refreshBadges);
     }
 
     /** Übersicht: ein Eintrag pro vorgeschlagenem Tag, die häufigsten zuerst. */
@@ -62,7 +75,7 @@ class SuggestionReviewDialog extends Dialog {
         List<PathCount> paths = service.openByPath(userId);
         if (paths.isEmpty()) {
             body.add(new Paragraph("Keine offenen Vorschläge. Neue holst du über „✨ KI-Vorschläge holen“ "
-                    + "im Kontextmenü eines Ordners oder für ausgewählte Bilder in der Galerie."));
+                    + "im Kontextmenü eines Ordners im FileSystem Tree oder für ausgewählte Bilder in der Galerie."));
             return;
         }
         Paragraph intro = new Paragraph("Wähle einen Tag, prüfe die Bilder und übernimm ihn für die passenden. "
@@ -157,12 +170,12 @@ class SuggestionReviewDialog extends Dialog {
             Notification.show("„" + path + "“ an " + added + (added == 1 ? " Bild" : " Bilder") + " vergeben"
                     + (no.isEmpty() ? "" : ", " + no.size() + " verworfen"), 3000, Notification.Position.BOTTOM_START)
                     .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
-            onChange.run();
+            onChange();
             if (all.size() > shown.size()) showPath(path); else showOverview();
         });
         Button rejectAll = new Button("Für alle verwerfen", e -> {
             service.reject(userId, path, new ArrayList<>(checks.keySet()));
-            onChange.run();
+            onChange();
             if (all.size() > shown.size()) showPath(path); else showOverview();
         });
         rejectAll.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY);

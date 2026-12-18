@@ -16,6 +16,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.UI;
+import consulting.segieth.base.ui.MainLayout;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -219,10 +220,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
 
         aiReviewBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         aiReviewBtn.getElement().setAttribute("title", "Tag-Vorschläge der KI ansehen und übernehmen");
-        aiReviewBtn.addClickListener(e -> new SuggestionReviewDialog(aiService, userId(), () -> {
-            refreshAiButton();
-            if (untaggedOnly.getValue()) startSearch();
-        }).open());
+        aiReviewBtn.addClickListener(e -> UI.getCurrent().navigate(SuggestionReviewView.class));
         aiReviewBtn.setVisible(false);
 
         HorizontalLayout searchBar = new HorizontalLayout(searchField, searchButton, untaggedOnly, selectAllBtn, aiReviewBtn);
@@ -246,10 +244,16 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         aiSelectedBtn.getElement().setAttribute("title", "Die KI schlägt Tags für die ausgewählten Bilder vor");
         aiSelectedBtn.setVisible(canEdit);
 
+        Button lockSelectedBtn = new Button("🔒 Nie an KI senden", e -> lockSelected());
+        lockSelectedBtn.addThemeVariants(ButtonVariant.LUMO_SMALL);
+        lockSelectedBtn.getElement().setAttribute("title",
+                "Die ausgewählten Bilder gehen nie an eine KI (für alle Benutzer; aufheben in den KI-Einstellungen)");
+        lockSelectedBtn.setVisible(canEdit);
+
         Button clearSelectionBtn = new Button("✕ Auswahl aufheben", e -> clearSelection());
         clearSelectionBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
 
-        selectionBar = new HorizontalLayout(selectionLabel, tagSelectedBtn, aiSelectedBtn, moveSelectedBtn, clearSelectionBtn);
+        selectionBar = new HorizontalLayout(selectionLabel, tagSelectedBtn, aiSelectedBtn, lockSelectedBtn, moveSelectedBtn, clearSelectionBtn);
         selectionBar.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         selectionBar.getStyle()
                 .set("background", "var(--lumo-primary-color-10pct)")
@@ -511,6 +515,7 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         long open = aiService.countOpen(userId());
         aiReviewBtn.setText("✨ Vorschläge prüfen (" + open + ")");
         aiReviewBtn.setVisible(open > 0);
+        getUI().ifPresent(MainLayout::refreshBadges);
     }
 
     private void suggestForSelected() {
@@ -521,6 +526,15 @@ public class GalleryView extends VerticalLayout implements BeforeEnterObserver {
         String user = userId();
         AiRuns.start(aiService, processLogger, user, what, label,
                 again -> aiService.candidates(nodes, user, again), this::refreshAiButton);
+    }
+
+    private void lockSelected() {
+        if (selected.isEmpty()) return;
+        String user = userId();
+        selected.values().forEach(img -> aiService.lock(img, user));
+        int n = selected.size();
+        Notification.show("🔒 " + (n == 1 ? "1 Bild geht" : n + " Bilder gehen") + " nie an eine KI", 3000,
+                Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.LUMO_SUCCESS);
     }
 
     private void moveSelected() {
