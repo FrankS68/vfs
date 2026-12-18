@@ -1,5 +1,9 @@
 package consulting.segieth.vfs.service;
 
+import consulting.segieth.vfs.drive.DriveInfoChanges;
+import consulting.segieth.vfs.drive.DriveInfoFile;
+import consulting.segieth.vfs.drive.DriveInfoService;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -54,12 +58,15 @@ public class FileSystemService {
     private final FileNodeRepository fileNodeRepository;
     private final ImageService imageService;
     private final TaskExecutor taskExecutor;
+    private final DriveInfoChanges driveInfoChanges;
 
     protected FileSystemService(
     		FileSystemRepository fileSystemRepository,
     		FileNodeRepository fileNodeRepository,
     		ImageService imageService,
-    		@Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor) {
+    		@Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
+    		DriveInfoChanges driveInfoChanges) {
+        this.driveInfoChanges = driveInfoChanges;
         this.fileSystemRepository = fileSystemRepository;
         this.fileNodeRepository = fileNodeRepository;
         this.imageService = imageService;
@@ -122,12 +129,23 @@ public class FileSystemService {
         fileSystem.setType(type);
         fileSystem.setDescription(description);
         fileSystem.setSynchDate(LocalDate.now());
+        if ("system".equals(type) && DriveInfoService.hasDriveInfo(Paths.get(address))) {
+            // ein anderer Rechner gleicht das Laufwerk schon ab: mitmachen
+            fileSystem.setDriveInfo(true);
+        }
         fileSystemRepository.saveAndFlush(fileSystem);
         return fileSystem;
     }
 
     @Transactional
     public void save(Long id, String name, String system, String address, String description, String trashPath, @Nullable LocalDate synchDate) {
+        save(id, name, system, address, description, trashPath, synchDate, null);
+    }
+
+    /** @param driveInfo Abgleich über das Laufwerk ein/aus, {@code null}: unverändert */
+    @Transactional
+    public void save(Long id, String name, String system, String address, String description, String trashPath,
+            @Nullable LocalDate synchDate, @Nullable Boolean driveInfo) {
         if ("fail".equals(description)) {
             throw new RuntimeException("This is for testing the error handler");
         }
@@ -138,6 +156,7 @@ public class FileSystemService {
         fileSystem.setTrashPath(trashPath != null && !trashPath.isBlank() ? trashPath : null);
         fileSystem.setSynchDate(LocalDate.now());
         if (fileSystem.getType() == null) fileSystem.setType("system");
+        if (driveInfo != null) fileSystem.setDriveInfo(driveInfo);
         fileSystemRepository.saveAndFlush(fileSystem);
     }
 
@@ -319,12 +338,18 @@ public class FileSystemService {
 		try (Stream<Path> entries = Files.list(dir)) {
 			newFiles = scanForFiles(system, entries);
 		}
+		if (newDirectories + newFiles > 0) {
+			// Änderungen anderer Rechner an den neuen Dateien übernehmen
+			driveInfoChanges.scanned(system, node.getAddress());
+		}
 		return new ScanResult(newDirectories, newFiles);
 	}
 
 	private int scanForDirectories(String system, Stream<Path> entries) {
 		int[] created = {0};
-		entries.filter(Files::isDirectory).forEach(directory -> {
+		entries.filter(Files::isDirectory)
+				.filter(d -> !DriveInfoFile.DIR.equals(String.valueOf(d.getFileName())))
+				.forEach(directory -> {
 			String address = directory.normalize().toString();
 			if (getBySystemAndAddress(system, address) == null) {
 				createDirectory(directory.getFileName().toString(), system, address, "", LocalDate.now());
