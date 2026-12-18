@@ -10,7 +10,9 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.treegrid.TreeGrid;
 
+import consulting.segieth.vfs.domain.FileNode;
 import consulting.segieth.vfs.service.TagService;
+import consulting.segieth.vfs.service.TreeService;
 import consulting.segieth.vfs.service.VFSNode;
 import de.witchcafe.auth.AppUserInfo;
 import de.witchcafe.auth.CurrentUser;
@@ -28,9 +30,13 @@ class TreeNodeActions {
     private final boolean canEdit;
     private final TreeGrid<VFSNode> fileSystemTree;
     private final DuplicateDialogs duplicateDialogs;
+    /** Öffnet den Ordner, auf den eine Verknüpfung zeigt. */
+    private final java.util.function.Consumer<FileNode> openLink;
 
     TreeNodeActions(TagService tagService, CurrentUser currentUser, boolean canEdit,
-                    TreeGrid<VFSNode> fileSystemTree, DuplicateDialogs duplicateDialogs) {
+                    TreeGrid<VFSNode> fileSystemTree, DuplicateDialogs duplicateDialogs,
+                    java.util.function.Consumer<FileNode> openLink) {
+        this.openLink = openLink;
         this.tagService = tagService;
         this.currentUser = currentUser;
         this.canEdit = canEdit;
@@ -121,6 +127,14 @@ class TreeNodeActions {
         if (node.getFileNode() == null) return actions;
 
         String type = node.getFileNode().getType();
+        if (TreeService.isLink(node)) {
+            Button open = new Button(VaadinIcon.ARROW_FORWARD.create());
+            open.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            open.getElement().setAttribute("title", "Ordner öffnen");
+            open.addClickListener(e -> openLink.accept(node.getFileNode()));
+            actions.add(open);
+            return actions;
+        }
         boolean isDir = type.equals("directory") || type.equals("system");
 
         if (node.isHasImages() && isDir) {

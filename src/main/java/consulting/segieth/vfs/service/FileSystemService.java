@@ -305,6 +305,10 @@ public class FileSystemService {
 
 	/** Legt die direkten Kinder eines Verzeichnisses in der DB an, soweit noch nicht vorhanden. */
 	private ScanResult scanOneLevel(FileNode node) throws IOException {
+		if (FileSystemMergeService.LINK.equals(node.getType())) {
+			// Verknüpfung: der Inhalt gehört dem Dateisystem, in dem der Ordner liegt
+			return new ScanResult(0, 0);
+		}
 		String system = node.getSystem();
 		Path dir = Paths.get(node.getAddress());
 		int newDirectories;

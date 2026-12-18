@@ -35,7 +35,8 @@ public class ProcessLogger {
         REMOVE("❌ Aus VFS entfernen"),
         AUTOTAG("🏷 Automatisch verschlagworten"),
         AI("✨ KI-Vorschläge"),
-        AI_CHECK("🙂 Vor dem Senden prüfen");
+        AI_CHECK("🙂 Vor dem Senden prüfen"),
+        MERGE("🔗 Einhängen");
 
         final String label;
         ProcessType(String label) { this.label = label; }

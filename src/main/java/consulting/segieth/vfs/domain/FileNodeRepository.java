@@ -16,6 +16,9 @@ public interface FileNodeRepository extends JpaRepository<FileNode, Long> {
 
     FileNode findBySystemAndAddress(String system, String address);
 
+    /** Für Windows-Pfade, deren Schreibweise abweicht („p:\\fotos“ statt „P:\\Fotos“). */
+    FileNode findFirstBySystemAndAddressIgnoreCase(String system, String address);
+
     /** Mehrere Knoten eines Dateisystems auf einmal, z.B. alle Vorfahren einer Datei. */
     List<FileNode> findBySystemAndAddressIn(String system, java.util.Collection<String> addresses);
 
