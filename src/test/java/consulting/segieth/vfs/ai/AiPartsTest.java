@@ -2,12 +2,15 @@ package consulting.segieth.vfs.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.List;
+
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -81,6 +84,28 @@ class AiPartsTest {
         assertTrue(body.contains("\"role\":\"system\",\"content\":\"sys\""));
         assertTrue(body.contains("{\"type\":\"text\",\"text\":\"frage\"}"));
         assertTrue(body.contains("{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/jpeg;base64,AQID\"}}"));
+    }
+
+    @Test
+    void reasoningModelle() {
+        assertEquals("temperature", VisionClient.rejectedParam(
+                "api.mistral.ai lehnt die Anfrage ab (400): temperature is controlled by reasoning_effort for this model; omit it",
+                Set.of()));
+        assertNull(VisionClient.rejectedParam("… temperature …", Set.of("temperature")), "schon weggelassen");
+        assertEquals("max_tokens", VisionClient.rejectedParam(
+                "Unsupported parameter: 'max_tokens' is not supported with this model.", Set.of()));
+        assertNull(VisionClient.rejectedParam("This model does not support image input", Set.of()));
+
+        String body = VisionClient.body(new AiConfig("http://x/v1", "m", null), "s", "f", new byte[] {1}, Set.of("temperature"));
+        assertFalse(body.contains("temperature"));
+        assertTrue(body.contains("\"max_tokens\":" + VisionClient.MAX_TOKENS));
+
+        // Mistral-Reasoning: erst „thinking“, dann die eigentliche Antwort
+        AiConfig c = new AiConfig("https://api.mistral.ai/v1", "m", "k");
+        assertEquals("{\"tags\":[\"Boot\"]}", VisionClient.answer(c, 200,
+                "{\"choices\":[{\"message\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[{\"type\":\"text\","
+                        + "\"text\":\"Ich sehe ein Boot\"}]},{\"type\":\"text\",\"text\":\"{\\\"tags\\\":[\\\"Boot\\\"]}\"}]}}]}",
+                null));
     }
 
     @Test
