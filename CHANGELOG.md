@@ -12,6 +12,12 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ### Neu
 
+- **„❓ Wie geht das?“** oben rechts: Hilfe zu allem, was VFS kann, mit Suche. Zuerst stehen die Themen
+  zur Seite, auf der man gerade ist.
+- **„👎 Das ist doof“** oben rechts: kurz aufschreiben, was stört oder fehlt. Der Wunsch landet als
+  Aufgabe in Vikunja, mit Seite, Name und VFS-Version. Wohin, trägt ein Admin unter „⚙ Administration“ →
+  „💡 Wünsche (Vikunja)“ ein (Adresse, Projekt, API-Token, mit „Verbindung testen“). Der Token bleibt nur
+  in der lokalen Datenbank und wird nie wieder angezeigt.
 - **Mehrere Rechner, ein Netzlaufwerk:** Mit „Mit anderen Rechnern abgleichen“ im Dialog eines Dateisystems
   (✎ oder +) gelten Tags, Bewertungen, KI-Sperren, Gesichter und KI-Vorschläge auf jedem Rechner, auf dem
   VFS das Laufwerk kennt. Dafür schreibt jeder Rechner nur seine Änderungen in eine eigene kleine Datei im

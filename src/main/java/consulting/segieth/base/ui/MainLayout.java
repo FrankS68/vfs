@@ -31,12 +31,17 @@ import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 
 import com.vaadin.flow.router.RouterLink;
 
 import consulting.segieth.ExplorerIntegration;
 import consulting.segieth.admin.AdminView;
 import consulting.segieth.changelog.ChangelogView;
+import consulting.segieth.feedback.WishDialog;
+import consulting.segieth.feedback.WishService;
+import consulting.segieth.help.Help;
+import consulting.segieth.help.HelpDialog;
 import consulting.segieth.update.UpdateService.State;
 import consulting.segieth.update.UpdateView;
 import consulting.segieth.vfs.ai.AiSuggestionService;
@@ -54,13 +59,18 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
     private final CurrentUser currentUser;
     private final UpdateService updates;
     private final AiSuggestionService aiService;
+    private final WishService wishes;
+    private final String version;
     private SideNavItem updatesItem;
     private SideNavItem suggestionsItem;
 
     MainLayout(CurrentUser currentUser, ObjectProvider<ExplorerIntegration> explorerIntegration,
-            ObjectProvider<UpdateService> updateService, AiSuggestionService aiService) {
+            ObjectProvider<UpdateService> updateService, AiSuggestionService aiService, WishService wishes,
+            ObjectProvider<BuildProperties> buildProperties) {
         this.currentUser = currentUser;
         this.aiService = aiService;
+        this.wishes = wishes;
+        this.version = UpdateService.installed(buildProperties.getIfAvailable()).label();
         UpdateService u = updateService.getIfAvailable();
         this.updates = u != null && u.isAvailable() ? u : null;
         setPrimarySection(Section.DRAWER);
@@ -200,6 +210,17 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         right.setSpacing(true);
         right.getStyle().set("padding-right", "12px");
 
+        // für alle: Hilfe zur aktuellen Seite und Wünsche an Vikunja
+        Button helpBtn = new Button("Wie geht das?", new Icon(VaadinIcon.QUESTION_CIRCLE_O));
+        helpBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        helpBtn.getElement().setAttribute("title", "Hilfe zu dieser Seite und zu allem anderen");
+        helpBtn.addClickListener(e -> new HelpDialog(Help.bundled(), currentRoute()).open());
+        Button wishBtn = new Button("Das ist doof", new Icon(VaadinIcon.THUMBS_DOWN_O));
+        wishBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        wishBtn.getElement().setAttribute("title", "Was stört oder fehlt? Landet als Wunsch in Vikunja.");
+        wishBtn.addClickListener(e -> new WishDialog(wishes, wishContext()).open());
+        right.add(helpBtn, wishBtn);
+
         currentUser.get().ifPresent(user -> {
             // Avatar
             // Initialen, darüber das Profilbild, das VFS selbst holt: direkt vom Browser
@@ -240,6 +261,18 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         navbar.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
         navbar.setPadding(false);
         return navbar;
+    }
+
+    /** Route der angezeigten Seite, z. B. {@code gallery}; {@code ""} ist der Tree. */
+    private static String currentRoute() {
+        return UI.getCurrent().getInternals().getActiveViewLocation().getPath();
+    }
+
+    /** Woher ein Wunsch kommt: Seite samt Parametern, Benutzer, Version. */
+    private WishService.Context wishContext() {
+        String page = "/" + UI.getCurrent().getInternals().getActiveViewLocation().getPathWithQueryParameters();
+        String user = currentUser.get().map(u -> u.getPreferredUsername()).orElse("nicht angemeldet");
+        return new WishService.Context(page, user, version);
     }
 
     private Component createHeader() {
