@@ -12,6 +12,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.textfield.IntegerField;
 
+import consulting.segieth.base.ui.MainLayout;
 import consulting.segieth.vfs.ai.AiConfig;
 import consulting.segieth.vfs.ai.AiSettings;
 import consulting.segieth.vfs.ai.AiSuggestionService;
@@ -48,11 +49,12 @@ final class AiRuns {
                     () -> start(service, processLogger, userId, what, label, candidates, onDone)).open();
             return;
         }
-        confirm(service, processLogger, userId, what, label, candidates, onDone, settings.toConfig());
+        confirm(service, processLogger, userId, what, label, candidates, onDone, settings);
     }
 
     private static void confirm(AiSuggestionService service, ProcessLogger processLogger, String userId, String what,
-                                String label, Function<Boolean, List<Long>> candidates, Runnable onDone, AiConfig config) {
+                                String label, Function<Boolean, List<Long>> candidates, Runnable onDone, AiSettings settings) {
+        AiConfig config = settings.toConfig();
         Dialog dialog = new Dialog();
         dialog.setHeaderTitle("KI-Vorschläge holen");
         dialog.setWidth("560px");
@@ -65,10 +67,13 @@ final class AiRuns {
         limit.setHelperText("Jedes Bild ist eine Anfrage beim Anbieter; ein weiterer Lauf macht beim Rest weiter.");
         Paragraph where = new Paragraph(config.isLocal()
                 ? "Modell " + config.model() + " auf diesem Rechner; die Bilder verlassen ihn nicht."
-                : "Verkleinerte Vorschaubilder gehen an " + config.host() + " (Modell " + config.model() + ").");
+                : "Verkleinerte Vorschaubilder gehen an " + config.host() + " (Modell " + config.model() + "). "
+                        + (settings.isProtectFaces()
+                                ? "🙂 Bilder mit Gesichtern bleiben hier – VFS prüft das vorher auf diesem Rechner."
+                                : "⚠ Der Gesichtsschutz ist aus: auch Bilder mit Gesichtern gehen hinaus."));
         Paragraph note = new Paragraph("Vergeben wird noch nichts: Die Vorschläge prüfst du danach unter "
-                + "„✨ Vorschläge prüfen“ in der Galerie. Videos, Musik und Formate, die Java nicht lesen kann "
-                + "(z. B. HEIC), werden übersprungen.");
+                + "„KI-Vorschläge“ im Menü. Gesperrte Ordner und Bilder (🔒), Videos, Musik und Formate, "
+                + "die Java nicht lesen kann (z. B. HEIC), werden übersprungen.");
         note.getStyle().set("font-size", "0.85em").set("color", "var(--lumo-secondary-text-color)");
 
         @SuppressWarnings("unchecked")
@@ -122,7 +127,10 @@ final class AiRuns {
             } catch (Exception e) {
                 handle.error(e.getMessage());
             } finally {
-                ui.access(onDone::run);
+                ui.access(() -> {
+                    onDone.run();
+                    MainLayout.refreshBadges(ui);
+                });
             }
         }, "vfs-ai-suggest");
         thread.setDaemon(true);

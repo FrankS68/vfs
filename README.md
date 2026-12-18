@@ -59,15 +59,22 @@ Wichtige Regeln:
   Die Ortsliste erzeugt `scripts/orte-aktualisieren.sh` neu.
 - **KI-Vorschläge** („bring your own API“, angemeldet): Ein Sprachmodell mit Bildverständnis schlägt
   Tags vor, bevorzugt aus den vorhandenen. Jeder Benutzer trägt unter „KI-Einstellungen“ (im Menü unter
-  „FileSystem Tree“) seinen eigenen Anbieter ein: Mistral, OpenAI, OpenRouter oder jeder andere mit
+  „KI-Vorschläge“) seinen eigenen Anbieter ein: Mistral, OpenAI, OpenRouter oder jeder andere mit
   OpenAI-kompatibler Schnittstelle
   (`…/v1/chat/completions`), auch ein lokales Ollama oder LM Studio ohne Schlüssel.
   - Starten: Kontextmenü eines Ordners im Tree („✨ KI-Vorschläge holen …“) oder ausgewählte Bilder in
     der Galerie. Die Rückfrage zeigt Anzahl und Ziel; „Stoppen“ in der Fortschrittsmeldung hält an.
   - Pro Bild geht ein verkleinertes, richtig gedrehtes JPEG (höchstens 768 Pixel) an den Anbieter.
     Schon angesehene Bilder fragt ein neuer Lauf nur auf Wunsch noch einmal.
-  - Vergeben wird nichts von selbst: „✨ Vorschläge prüfen“ in der Galerie zeigt die Vorschläge nach
-    Tag, mit den Bildern als Kacheln; was nicht passt, abhaken, dann übernehmen. Im Bilddialog stehen
+  - **Gesichtsschutz** (Vorgabe: an): Vor dem Senden sucht VFS auf dem eigenen Rechner nach Gesichtern
+    (Modell UltraFace, 1,5 MB, mit ONNX Runtime); Bilder mit Gesicht gehen nicht hinaus. Die Schwelle
+    ist bewusst niedrig, lieber ein Bild zu viel zurückhalten. Bei einem Modell auf dem eigenen Rechner
+    (Ollama) entfällt die Prüfung, da geht ohnehin nichts hinaus.
+  - **„🔒 Nie an KI senden“** im Kontextmenü eines Ordners oder Bildes im Tree (oder für ausgewählte
+    Bilder in der Galerie): gilt für alle Benutzer und alles darunter, auch für ein Modell auf dem eigenen
+    Rechner. Das Schloss im Tree zeigt die Sperre; die Liste mit „Aufheben“ steht in den KI-Einstellungen.
+  - Vergeben wird nichts von selbst: „KI-Vorschläge“ im Menü (die Zahl daneben: offene Vorschläge) zeigt
+    die Vorschläge nach Tag, mit den Bildern als Kacheln; was nicht passt, abhaken, dann übernehmen. Im Bilddialog stehen
     die Vorschläge zum einzelnen Bild (Klick übernimmt, ✕ verwirft). Verworfenes wird nicht wieder
     vorgeschlagen.
   - Neue Tags kommen unter `Motiv/…`; die Metadaten-Zweige (`Datum`, `Ort`, `Kamera`, `Ordner`, `Musik`)

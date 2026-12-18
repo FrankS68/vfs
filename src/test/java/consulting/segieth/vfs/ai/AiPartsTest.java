@@ -125,4 +125,16 @@ class AiPartsTest {
         assertTrue(jpeg != null && jpeg.length > 100 && (jpeg[0] & 0xff) == 0xff && (jpeg[1] & 0xff) == 0xd8);
         assertTrue(PreviewImage.testImage().length > 100);
     }
+
+    @Test
+    void sperreGiltFuerOrdnerUndDarunter() {
+        assertTrue(AiLock.isUnder("C:\\Bilder\\Familie", "C:\\Bilder\\Familie"));
+        assertTrue(AiLock.isUnder("C:\\Bilder\\Familie", "C:\\Bilder\\Familie\\2019\\a.jpg"));
+        assertFalse(AiLock.isUnder("C:\\Bilder\\Familie", "C:\\Bilder\\Familienfest\\a.jpg"), "nur ganze Ordnernamen");
+        assertTrue(AiLock.isUnder("/home/f/Bilder/", "/home/f/Bilder/x.jpg"));
+        assertFalse(AiLock.isUnder("/home/f/Bilder/x.jpg", "/home/f/Bilder/x.jpg2"));
+        AiLock lock = new AiLock("sys", "/home/f/Bilder", "frank");
+        assertTrue(lock.covers("sys", "/home/f/Bilder/a/b.jpg"));
+        assertFalse(lock.covers("anderes", "/home/f/Bilder/a/b.jpg"), "anderes Dateisystem");
+    }
 }

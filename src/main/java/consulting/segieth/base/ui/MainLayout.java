@@ -38,7 +38,9 @@ import consulting.segieth.ExplorerIntegration;
 import consulting.segieth.changelog.ChangelogView;
 import consulting.segieth.update.UpdateService.State;
 import consulting.segieth.update.UpdateView;
+import consulting.segieth.vfs.ai.AiSuggestionService;
 import consulting.segieth.vfs.ui.view.AiSettingsView;
+import consulting.segieth.vfs.ui.view.SuggestionReviewView;
 import consulting.segieth.vfs.ui.view.FileSystemTreeView;
 import consulting.segieth.update.UpdateService;
 import de.witchcafe.auth.CurrentUser;
@@ -50,11 +52,14 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
 
     private final CurrentUser currentUser;
     private final UpdateService updates;
+    private final AiSuggestionService aiService;
     private SideNavItem updatesItem;
+    private SideNavItem suggestionsItem;
 
     MainLayout(CurrentUser currentUser, ObjectProvider<ExplorerIntegration> explorerIntegration,
-            ObjectProvider<UpdateService> updateService) {
+            ObjectProvider<UpdateService> updateService, AiSuggestionService aiService) {
         this.currentUser = currentUser;
+        this.aiService = aiService;
         UpdateService u = updateService.getIfAvailable();
         this.updates = u != null && u.isAvailable() ? u : null;
         setPrimarySection(Section.DRAWER);
@@ -251,6 +256,8 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         nav.addClassNames(LumoUtility.Margin.Horizontal.MEDIUM);
         MenuConfiguration.getMenuEntries().forEach(entry -> nav.addItem(createSideNavItem(entry)));
         if (currentUser.get().isPresent()) {
+            suggestionsItem = new SideNavItem("KI-Vorschläge", SuggestionReviewView.class, new Icon(VaadinIcon.LIGHTBULB));
+            nav.addItem(suggestionsItem);
             nav.addItem(new SideNavItem("KI-Einstellungen", AiSettingsView.class, new Icon(VaadinIcon.MAGIC)));
         }
         if (updates != null) {
@@ -260,10 +267,31 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         return nav;
     }
 
-    /** „Updates“ im Menü: Hinweis, wenn eines bereitliegt (die Prüfung beim Start läuft im Hintergrund). */
     @Override
     public void afterNavigation(AfterNavigationEvent event) {
+        refreshBadges();
+    }
+
+    /** Abzeichen im Menü der aktuellen Seite auffrischen (z. B. nach dem Übernehmen eines Vorschlags). */
+    public static void refreshBadges(UI ui) {
+        ui.getInternals().getActiveRouterTargetsChain().stream()
+                .filter(MainLayout.class::isInstance).map(MainLayout.class::cast)
+                .findFirst().ifPresent(MainLayout::refreshBadges);
+    }
+
+    /** Abzeichen im Menü auffrischen: offene KI-Vorschläge, bereitliegendes Update. */
+    public void refreshBadges() {
+        if (suggestionsItem != null) {
+            currentUser.get().ifPresent(user -> {
+                long open = aiService.countOpen(user.getUserId().toString());
+                Span badge = new Span(String.valueOf(open));
+                badge.getElement().getThemeList().add("badge contrast small pill");
+                badge.getElement().setAttribute("title", open + " offene Vorschläge");
+                suggestionsItem.setSuffixComponent(open > 0 ? badge : null);
+            });
+        }
         if (updatesItem == null) return;
+        // die Prüfung beim Start läuft im Hintergrund
         State state = updates.status().state();
         if (state == State.VERFUEGBAR || state == State.BEREIT) {
             Span badge = new Span(state == State.BEREIT ? "Neustart" : "neu");

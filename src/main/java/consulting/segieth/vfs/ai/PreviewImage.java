@@ -34,9 +34,15 @@ public final class PreviewImage {
 
     /** @return JPEG-Bytes, oder {@code null}, wenn Java das Bild nicht lesen kann (z. B. HEIC, RAW) */
     public static byte @Nullable [] of(Path file) throws IOException {
+        BufferedImage image = load(file);
+        return image == null ? null : jpeg(image);
+    }
+
+    /** Verkleinert und richtig gedreht; {@code null}, wenn Java das Bild nicht lesen kann. */
+    public static @Nullable BufferedImage load(Path file) throws IOException {
         BufferedImage original = ImageIO.read(file.toFile());
         if (original == null) return null;
-        return jpeg(rotate(scale(original), orientation(file)));
+        return rotate(scale(original), orientation(file));
     }
 
     static BufferedImage scale(BufferedImage image) {
@@ -89,7 +95,7 @@ public final class PreviewImage {
         return out;
     }
 
-    static byte[] jpeg(BufferedImage image) throws IOException {
+    public static byte[] jpeg(BufferedImage image) throws IOException {
         Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
         ImageWriter writer = writers.next();
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

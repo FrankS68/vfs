@@ -49,13 +49,21 @@ public class AiSuggestionService {
     /** Abbruchgrund, wenn der Benutzer „Stoppen“ gedrückt hat. */
     public static final String STOPPED = "vom Benutzer gestoppt";
 
-    /** Ergebnis eines Laufs. */
+    /** Vermerk in {@link AiAnalysis#getModel()}: wegen eines Gesichts nicht gesendet. */
+    static final String FACE_MARK = "lokal: Gesicht, nicht gesendet";
+
+    /**
+     * Ergebnis eines Laufs. {@code faces}: Bilder mit Gesicht, nicht gesendet;
+     * {@code locked}: gesperrt („nie an KI senden“), nicht gesendet.
+     */
     public record RunResult(int asked, int withSuggestions, int suggestions, int unreadable, int failed,
-                            @Nullable String abortReason) {
+                            int faces, int locked, @Nullable String abortReason) {
         public String summary() {
             StringBuilder s = new StringBuilder();
             s.append(asked).append(asked == 1 ? " Bild" : " Bilder").append(" angesehen, ")
              .append(suggestions).append(" Vorschläge für ").append(withSuggestions).append(withSuggestions == 1 ? " Bild" : " Bilder");
+            if (faces > 0) s.append("; ").append(faces).append(faces == 1 ? " Bild" : " Bilder").append(" mit Gesichtern nicht gesendet");
+            if (locked > 0) s.append("; ").append(locked).append(" gesperrt, nicht gesendet");
             if (unreadable > 0) s.append("; ").append(unreadable).append(" nicht lesbar (z. B. HEIC)");
             if (failed > 0) s.append("; ").append(failed).append(" fehlgeschlagen");
             if (abortReason != null) s.append(". Abgebrochen: ").append(abortReason);
@@ -78,15 +86,20 @@ public class AiSuggestionService {
     private final FileNodeRepository fileNodes;
     private final TagRepository tagRepository;
     private final TagService tagService;
+    private final AiLockRepository locks;
+    private final FaceDetector faces;
     private final TransactionTemplate tx;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile boolean cancelRequested;
     private VisionClient client = new VisionClient();
     private Sleeper sleeper = d -> Thread.sleep(d.toMillis());
+    /** Tests: den nachgebauten Anbieter auf localhost wie einen im Internet behandeln. */
+    private boolean localIsRemote;
 
     public AiSuggestionService(AiSettingsRepository settingsRepository, TagSuggestionRepository suggestions,
                                AiAnalysisRepository analyses, ImageRepository images, FileNodeRepository fileNodes,
                                TagRepository tagRepository, TagService tagService,
+                               AiLockRepository locks, FaceDetector faces,
                                PlatformTransactionManager transactionManager) {
         this.settingsRepository = settingsRepository;
         this.suggestions = suggestions;
@@ -95,12 +108,18 @@ public class AiSuggestionService {
         this.fileNodes = fileNodes;
         this.tagRepository = tagRepository;
         this.tagService = tagService;
+        this.locks = locks;
+        this.faces = faces;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
     void useClient(VisionClient client, Sleeper sleeper) {
         this.client = client;
         this.sleeper = sleeper;
+    }
+
+    void treatLocalAsRemote(boolean remote) {
+        this.localIsRemote = remote;
     }
 
     // ── Einstellungen ────────────────────────────────────────────
@@ -159,18 +178,38 @@ public class AiSuggestionService {
             String prefix = address.endsWith("\\") || address.endsWith("/") ? address : address + sep;
             ids = images.findPictureIdsUnder(start.getSystem(), prefix);
         }
+        ids = withoutLocked(ids, start.getSystem(), start.getAddress());
         return again ? ids : withoutAnalyzed(ids, userId);
     }
 
     /** Ausgewählte Dateien: nur Bilder; ohne die schon angesehenen, außer {@code again}. */
     @Transactional(readOnly = true)
     public List<Long> candidates(Collection<? extends FileNode> nodes, String userId, boolean again) {
+        List<AiLock> all = locks.findAll();
         List<Long> ids = nodes.stream()
                 .filter(n -> n instanceof ImageFile i && i.isPicture())
+                .filter(n -> all.stream().noneMatch(l -> l.covers(n.getSystem(), n.getAddress())))
                 .map(FileNode::getId)
                 .distinct()
                 .toList();
         return again ? ids : withoutAnalyzed(ids, userId);
+    }
+
+    /** Ohne die Bilder, für die eine Sperre gilt; {@code address}: wo der Lauf beginnt. */
+    private List<Long> withoutLocked(List<Long> ids, String system, String address) {
+        if (ids.isEmpty()) return ids;
+        Set<Long> locked = new HashSet<>();
+        for (AiLock lock : locks.findBySystem(system)) {
+            if (lock.covers(system, address)) return List.of(); // der Ordner selbst oder einer darüber
+            if (!AiLock.isUnder(address, lock.getAddress())) continue; // anderswo
+            Optional.ofNullable(fileNodes.findByAddress(lock.getAddress()))
+                    .filter(n -> n.getSystem().equals(system))
+                    .ifPresent(n -> locked.add(n.getId()));
+            String a = lock.getAddress();
+            String prefix = a.endsWith("\\") || a.endsWith("/") ? a : a + (a.contains("\\") ? "\\" : "/");
+            locked.addAll(images.findPictureIdsUnder(system, prefix));
+        }
+        return locked.isEmpty() ? ids : ids.stream().filter(id -> !locked.contains(id)).toList();
     }
 
     private List<Long> withoutAnalyzed(List<Long> ids, String userId) {
@@ -180,6 +219,51 @@ public class AiSuggestionService {
             done.addAll(analyses.findAnalyzedIds(userId, ids.subList(i, Math.min(ids.size(), i + 1000))));
         }
         return ids.stream().filter(id -> !done.contains(id)).toList();
+    }
+
+    // ── Sperren („nie an KI senden“) ─────────────────────────────
+
+    /** Die Sperre, die für die Datei oder den Ordner gilt (eigene oder von einem Ordner darüber), sonst {@code null}. */
+    @Transactional(readOnly = true)
+    public @Nullable AiLock lockFor(FileNode node) {
+        return lockFor(node.getSystem(), node.getAddress());
+    }
+
+    private @Nullable AiLock lockFor(String system, String address) {
+        return locks.findBySystem(system).stream()
+                .filter(l -> l.covers(system, address))
+                .min(java.util.Comparator.comparingInt(l -> l.getAddress().length()))
+                .orElse(null);
+    }
+
+    /** Sperrt Datei oder Ordner (samt allem darunter) für alle Benutzer; schon gesperrt: nichts zu tun. */
+    @Transactional
+    public void lock(FileNode node, String userId) {
+        if (locks.findBySystemAndAddress(node.getSystem(), node.getAddress()).isEmpty()) {
+            locks.save(new AiLock(node.getSystem(), node.getAddress(), userId));
+            log.info("KI-Sperre für {} gesetzt", node.getAddress());
+        }
+    }
+
+    /** Hebt die eigene Sperre der Datei / des Ordners auf; eine Sperre weiter oben bleibt. */
+    @Transactional
+    public boolean unlock(FileNode node) {
+        Optional<AiLock> lock = locks.findBySystemAndAddress(node.getSystem(), node.getAddress());
+        lock.ifPresent(l -> {
+            locks.delete(l);
+            log.info("KI-Sperre für {} aufgehoben", node.getAddress());
+        });
+        return lock.isPresent();
+    }
+
+    @Transactional
+    public void unlock(Long lockId) {
+        locks.deleteById(lockId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AiLock> allLocks() {
+        return locks.findAllByOrderBySystemAscAddressAsc();
     }
 
     /**
@@ -193,7 +277,10 @@ public class AiSuggestionService {
         if (!running.compareAndSet(false, true)) throw new IllegalStateException("Es läuft schon ein KI-Lauf");
         cancelRequested = false;
         try {
-            return new Run(settings.toConfig(), Math.max(1, settings.getMaxTags()), userId, progress).execute(imageIds);
+            AiConfig config = settings.toConfig();
+            // ein Modell auf diesem Rechner sieht alles; hinaus geht dann ja nichts
+            boolean protectFaces = settings.isProtectFaces() && (!config.isLocal() || localIsRemote);
+            return new Run(config, Math.max(1, settings.getMaxTags()), protectFaces, userId, progress).execute(imageIds);
         } finally {
             running.set(false);
         }
@@ -202,14 +289,16 @@ public class AiSuggestionService {
     private final class Run {
         private final AiConfig config;
         private final int maxTags;
+        private final boolean protectFaces;
         private final String userId;
         private final Consumer<String> progress;
         private final List<String> vocabulary;
-        private int asked, withSuggestions, count, unreadable, failed, failuresInARow;
+        private int asked, withSuggestions, count, unreadable, failed, failuresInARow, withFaces, locked;
 
-        Run(AiConfig config, int maxTags, String userId, Consumer<String> progress) {
+        Run(AiConfig config, int maxTags, boolean protectFaces, String userId, Consumer<String> progress) {
             this.config = config;
             this.maxTags = maxTags;
+            this.protectFaces = protectFaces;
             this.userId = userId;
             this.progress = progress;
             Set<String> paths = new LinkedHashSet<>();
@@ -236,15 +325,37 @@ public class AiSuggestionService {
             Optional<ImageFile> found = images.findById(id);
             if (found.isEmpty() || !found.get().isPicture()) return null;
             ImageFile image = found.get();
+            // noch einmal hier, falls seit der Auswahl jemand gesperrt hat
+            if (lockFor(image.getSystem(), image.getAddress()) != null) {
+                locked++;
+                return null;
+            }
+            java.awt.image.BufferedImage preview;
             byte[] jpeg;
             try {
-                jpeg = PreviewImage.of(image.getPath());
+                preview = PreviewImage.load(image.getPath());
+                jpeg = preview == null ? null : PreviewImage.jpeg(preview);
             } catch (Exception e) {
+                preview = null;
                 jpeg = null;
             }
             if (jpeg == null) {
                 unreadable++;
                 return null;
+            }
+            if (protectFaces) {
+                try {
+                    if (faces.hasFace(preview)) {
+                        withFaces++;
+                        store(image.getId(), List.of(), FACE_MARK);
+                        return null;
+                    }
+                } catch (FaceDetector.UnavailableException e) {
+                    log.warn(e.getMessage(), e);
+                    // ohne Erkennung geht kein Bild hinaus, solange der Schutz an ist
+                    return e.getMessage() + " – ohne sie sendet VFS keine Bilder. "
+                            + "In den KI-Einstellungen lässt sich der Gesichtsschutz abschalten.";
+                }
             }
             String answer;
             try {
@@ -264,7 +375,7 @@ public class AiSuggestionService {
             failuresInARow = 0;
             asked++;
             List<String> paths = SuggestionPrompt.parse(answer, vocabulary, maxTags);
-            int added = store(image.getId(), paths);
+            int added = store(image.getId(), paths, config.model());
             if (added > 0) {
                 withSuggestions++;
                 count += added;
@@ -294,7 +405,7 @@ public class AiSuggestionService {
         }
 
         /** Speichert neue Vorschläge (ohne vorhandene Tags, verworfene und schon offene); merkt die Datei als angesehen. */
-        private int store(Long fileId, List<String> paths) {
+        private int store(Long fileId, List<String> paths, String model) {
             Integer added = tx.execute(status -> {
                 Optional<FileNode> node = fileNodes.findById(fileId);
                 if (node.isEmpty()) return 0;
@@ -310,15 +421,15 @@ public class AiSuggestionService {
                     }
                 }
                 analyses.findByFileNodeIdAndUserId(fileId, userId).ifPresentOrElse(
-                        a -> a.renew(config.model()),
-                        () -> analyses.save(new AiAnalysis(fileId, userId, config.model())));
+                        a -> a.renew(model),
+                        () -> analyses.save(new AiAnalysis(fileId, userId, model)));
                 return n;
             });
             return added == null ? 0 : added;
         }
 
         private RunResult result(@Nullable String abort) {
-            return new RunResult(asked, withSuggestions, count, unreadable, failed, abort);
+            return new RunResult(asked, withSuggestions, count, unreadable, failed, withFaces, locked, abort);
         }
     }
 

@@ -55,6 +55,7 @@ class AiSuggestionServiceTest {
     void setUp() throws Exception {
         server = new FakeAiServer();
         ai.useClient(new VisionClient(), waits::add);
+        ai.treatLocalAsRemote(true);
         AiSettings settings = ai.settingsFor(USER);
         settings.setProvider(AiProvider.CUSTOM);
         settings.setBaseUrl(server.baseUrl());
@@ -64,6 +65,7 @@ class AiSuggestionServiceTest {
 
     @AfterEach
     void tearDown() {
+        ai.treatLocalAsRemote(false);
         server.close();
     }
 
@@ -185,6 +187,71 @@ class AiSuggestionServiceTest {
         assertEquals(0, result.asked());
         assertTrue(result.abortReason().contains("does not support image input"), result.abortReason());
         assertFalse(ai.isRunning());
+    }
+
+    @Test
+    void bilderMitGesichternBleibenHier() throws Exception {
+        FileSystem fs = medien();
+        Path leute = dir.resolve("Leute/astronaut.jpg");
+        Files.createDirectories(leute.getParent());
+        Files.copy(Path.of(getClass().getResource("/ai/astronaut.jpg").toURI()), leute);
+        fileSystems.scanSync(fs);
+        fileSystems.scanSync(node("Leute"));
+        server.always(200, FakeAiServer.completion("{\"tags\":[\"Strand\"]}"));
+
+        RunResult result = ai.suggest(ai.candidates(fs, USER, false), USER, p -> {});
+
+        assertEquals(2, result.asked(), "Kreta und Sylt");
+        assertEquals(1, result.faces());
+        assertEquals(2, server.requests.size(), "das Bild mit Gesicht ging nicht hinaus");
+        assertTrue(result.summary().contains("1 Bild mit Gesichtern nicht gesendet"), result.summary());
+        assertTrue(ai.candidates(fs, USER, false).isEmpty(), "auch das Gesicht gilt als angesehen");
+
+        // nur wer den Schutz ausschaltet, schickt es
+        AiSettings settings = ai.settingsFor(USER);
+        settings.setProtectFaces(false);
+        ai.save(settings, null);
+        RunResult without = ai.suggest(ai.candidates(node("Leute"), USER, true), USER, p -> {});
+        assertEquals(1, without.asked());
+        assertEquals(0, without.faces());
+        assertEquals(3, server.requests.size());
+
+        // ein Modell auf diesem Rechner bekommt es mit Schutz auch: hinaus geht da nichts
+        settings.setProtectFaces(true);
+        ai.save(settings, null);
+        ai.treatLocalAsRemote(false);
+        assertEquals(0, ai.suggest(ai.candidates(node("Leute"), USER, true), USER, p -> {}).faces());
+        assertEquals(4, server.requests.size());
+    }
+
+    @Test
+    void gesperrtesGehtNieHinaus() throws Exception {
+        FileSystem fs = medien();
+        FileNode sylt = node("Sylt"), kreta = node("Kreta/IMG_0001.jpg");
+        List<Long> all = ai.candidates(fs, USER, false);
+        assertEquals(2, all.size());
+
+        ai.lock(sylt, USER);
+        ai.lock(sylt, USER); // doppelt schadet nicht
+        assertEquals(1, ai.allLocks().size());
+        assertEquals(List.of(kreta.getId()), ai.candidates(fs, USER, false), "Sylt samt Inhalt gesperrt");
+        assertTrue(ai.candidates(sylt, USER, true).isEmpty(), "Lauf im gesperrten Ordner selbst");
+        assertEquals(sylt.getAddress(), ai.lockFor(node("Sylt/strand.jpg")).getAddress(), "geerbt");
+        assertEquals(List.of(kreta.getId()),
+                ai.candidates(List.of(kreta, node("Sylt/strand.jpg")), USER, false), "Auswahl in der Galerie");
+
+        // auch was schon ausgewählt war, als gesperrt wurde, geht nicht hinaus
+        server.always(200, FakeAiServer.completion("{\"tags\":[\"Strand\"]}"));
+        ai.lock(kreta, USER);
+        RunResult result = ai.suggest(all, USER, p -> {});
+        assertEquals(0, result.asked());
+        assertEquals(2, result.locked());
+        assertTrue(server.requests.isEmpty());
+        assertTrue(result.summary().contains("2 gesperrt"), result.summary());
+
+        assertFalse(ai.unlock(node("Sylt/strand.jpg")), "keine eigene Sperre");
+        assertTrue(ai.unlock(sylt));
+        assertEquals(List.of(node("Sylt/strand.jpg").getId()), ai.candidates(fs, USER, false));
     }
 
     @Test

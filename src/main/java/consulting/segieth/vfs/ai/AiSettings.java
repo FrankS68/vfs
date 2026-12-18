@@ -41,6 +41,10 @@ public class AiSettings {
     @Column(name = "max_tags", nullable = false)
     private int maxTags = 5;
 
+    /** Bilder, auf denen die lokale Erkennung ein Gesicht findet, nicht senden. Vorgabe: an. */
+    @Column(name = "protect_faces", nullable = false, columnDefinition = "boolean default true not null")
+    private boolean protectFaces = true;
+
     protected AiSettings() {}
 
     public AiSettings(String userId) {
@@ -59,6 +63,8 @@ public class AiSettings {
     public void setApiKey(String apiKey) { this.apiKey = apiKey; }
     public int getMaxTags() { return maxTags; }
     public void setMaxTags(int maxTags) { this.maxTags = maxTags; }
+    public boolean isProtectFaces() { return protectFaces; }
+    public void setProtectFaces(boolean protectFaces) { this.protectFaces = protectFaces; }
 
     public AiConfig toConfig() {
         return new AiConfig(baseUrl, model, apiKey);

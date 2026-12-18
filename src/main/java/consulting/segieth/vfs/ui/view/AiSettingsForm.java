@@ -3,6 +3,7 @@ package consulting.segieth.vfs.ui.view;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
@@ -36,6 +37,7 @@ class AiSettingsForm extends VerticalLayout {
     private final TextField model = new TextField("Modell");
     private final PasswordField apiKey = new PasswordField("API-Schlüssel");
     private final IntegerField maxTags = new IntegerField("Höchstens Vorschläge pro Bild");
+    private final Checkbox protectFaces = new Checkbox("🙂 Bilder mit Gesichtern nie senden");
     private final Paragraph privacy = new Paragraph();
     private final Span testResult = new Span();
 
@@ -93,6 +95,13 @@ class AiSettingsForm extends VerticalLayout {
         maxTags.setValue(settings.getMaxTags());
         maxTags.setWidth("320px");
 
+        protectFaces.setValue(settings.isProtectFaces());
+        protectFaces.setHelperText("Vor dem Senden sucht VFS auf diesem Rechner nach Gesichtern; Bilder mit Gesicht "
+                + "bleiben hier. Lieber eines zu viel als zu wenig – auch mal ein Tier oder Muster. "
+                + "Ein Modell auf diesem Rechner (Ollama) bekommt alle Bilder, hinaus geht dann ja nichts. "
+                + "Ordner und Bilder, die nie hinausgehen sollen, sperrst du im Kontextmenü mit „🔒 Nie an KI senden“.");
+        protectFaces.getStyle().set("margin-top", "var(--lumo-space-m)");
+
         privacy.getStyle().set("font-size", "0.85em").set("color", "var(--lumo-secondary-text-color)");
 
         Button test = new Button("Verbindung testen", e -> test());
@@ -101,7 +110,7 @@ class AiSettingsForm extends VerticalLayout {
         HorizontalLayout testRow = new HorizontalLayout(test, testResult);
         testRow.setDefaultVerticalComponentAlignment(HorizontalLayout.Alignment.CENTER);
 
-        add(intro, provider, baseUrl, model, apiKey, forgetKey, maxTags, privacy, testRow);
+        add(intro, provider, baseUrl, model, apiKey, forgetKey, maxTags, protectFaces, privacy, testRow);
         updateHints();
     }
 
@@ -128,6 +137,7 @@ class AiSettingsForm extends VerticalLayout {
         settings.setBaseUrl(baseUrl.getValue().strip());
         settings.setModel(model.getValue().strip());
         settings.setMaxTags(maxTags.getValue() == null ? 5 : Math.max(1, Math.min(10, maxTags.getValue())));
+        settings.setProtectFaces(protectFaces.getValue());
         return true;
     }
 

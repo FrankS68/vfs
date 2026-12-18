@@ -10,6 +10,7 @@
     <properties>
         <java.version>21</java.version>
         <vaadin.version>25.0.6</vaadin.version>
+        <onnxruntime.version>1.29.0</onnxruntime.version>
         <!--
             Versionsangaben für Updates (META-INF/build-info.properties, siehe
             UpdateService). Lokal gebaut: Build 0, Kanal local. Der Workflow
@@ -72,6 +73,12 @@
             <groupId>com.drewnoakes</groupId>
             <artifactId>metadata-extractor</artifactId>
             <version>2.22.0</version>
+        </dependency>
+        <!-- Gesichtserkennung vor dem Senden an die KI (läuft lokal, Modell UltraFace in src/main/resources/ai) -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
         </dependency>
         <dependency>
             <groupId>net.jthink</groupId>
@@ -204,6 +211,8 @@
                 <desktop.runtime-image>${java.home}</desktop.runtime-image>
                 <!-- leer: jpackage selbst suchen (siehe oben) -->
                 <desktop.jpackage></desktop.jpackage>
+                <!-- native Bibliotheken der ONNX Runtime, die nicht ins Windows-Paket gehören -->
+                <desktop.onnx-excludes>ai/onnxruntime/native/linux-*/**,ai/onnxruntime/native/osx-*/**</desktop.onnx-excludes>
             </properties>
             <build>
                 <plugins>
@@ -222,8 +231,25 @@
                                     <target>
                                         <delete dir="${desktop.input}"/>
                                         <delete dir="${desktop.dest}/VFS"/>
-                                        <copy file="${project.build.directory}/${project.build.finalName}.jar"
-                                              todir="${desktop.input}"/>
+                                        <!--
+                                            ONNX Runtime (Gesichtserkennung) bringt native Bibliotheken für
+                                            Linux, macOS und Windows mit (zusammen ~50 MB); ins Paket nur die
+                                            für Windows. Das Jar steckt im Spring-Boot-Jar und muss dort
+                                            unkomprimiert liegen (compress=false), alles andere bleibt, wie es war.
+                                        -->
+                                        <property name="onnx.jar" value="BOOT-INF/lib/onnxruntime-${onnxruntime.version}.jar"/>
+                                        <property name="onnx.work" value="${project.build.directory}/onnx-slim"/>
+                                        <delete dir="${onnx.work}"/>
+                                        <unzip src="${project.build.directory}/${project.build.finalName}.jar" dest="${onnx.work}/orig">
+                                            <patternset includes="${onnx.jar}"/>
+                                        </unzip>
+                                        <zip destfile="${onnx.work}/slim/${onnx.jar}">
+                                            <zipfileset src="${onnx.work}/orig/${onnx.jar}" excludes="${desktop.onnx-excludes}"/>
+                                        </zip>
+                                        <zip destfile="${desktop.input}/${project.build.finalName}.jar" compress="false" keepcompression="true">
+                                            <zipfileset src="${project.build.directory}/${project.build.finalName}.jar" excludes="${onnx.jar}"/>
+                                            <zipfileset dir="${onnx.work}/slim" includes="${onnx.jar}"/>
+                                        </zip>
                                         <!-- jpackage suchen; Ant-Properties sind unveränderlich, der erste Treffer gilt -->
                                         <property environment="env"/>
                                         <condition property="jpackage.tool" value="${desktop.jpackage}">
@@ -291,7 +317,7 @@ und JAVA_HOME darauf setzen, oder beim Build angeben:
                                         <!-- ohne Laufzeit, für Rechner mit Java ab 21: entpacken, VFS\VFS-java.cmd starten -->
                                         <zip destfile="${desktop.dest}/VFS-${desktop.app-version}-windows-ohne-java.zip">
                                             <zipfileset file="${desktop.dest}/VFS/VFS-java.cmd" prefix="VFS"/>
-                                            <zipfileset file="${project.build.directory}/${project.build.finalName}.jar" prefix="VFS/app"/>
+                                            <zipfileset file="${desktop.input}/${project.build.finalName}.jar" prefix="VFS/app"/>
                                         </zip>
                                     </target>
                                 </configuration>
