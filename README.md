@@ -27,7 +27,12 @@ Wichtige Regeln:
   bei Namensgleichheit wird ein Suffix angehängt (`bild_1.jpg`).
 - **Anmeldung:** Lesen geht ohne Login (Tree, Gallery, Image List), ändernde Aktionen, Triage,
   Duplikate und die FileSystem-Liste nur angemeldet. Der erste Login mit
-  `witch-auth.first-admin-email` wird Admin.
+  `witch-auth.first-admin-email` wird Admin. Ohne Login nur aus dem Heimnetz: die Adresse im
+  Browser muss intern sein (interne IP, `localhost`, Name ohne Punkt, `*.fritz.box`, `*.local`,
+  `*.lan`, `*.home.arpa`, `*.internal` oder aus `vfs.anonym.hosts`) und die Verbindung aus dem
+  Heimnetz kommen (auch jeder Absender, den ein Proxy in `X-Forwarded-For`/`Forwarded`
+  weiterreicht). Von draußen, z. B. über eine öffentliche Domain, führt jede Seite zur Anmeldung.
+  Abschalten mit `vfs.anonym.nur-heimnetz=false`.
 - **Videos und Musik** erkennt der Scan an der Dateiendung (Video: mp4, m4v, mov, webm, ogv, mkv,
   avi, wmv, mpg, mpeg, 3gp, mts, m2ts; Musik: mp3, m4a, aac, wav, ogg, oga, opus, flac, wma).
   Sie zählen für den Galerie-Knopf wie Bilder und lassen sich genauso taggen und bewerten.
@@ -345,6 +350,11 @@ Ohne OAuth-Secrets startet VFS nur zum Lesen: Taggen, Verschieben, Triage, Dupli
 Anlegen von Dateisystemen brauchen den Login. Dateisysteme legt man mit dem Pfad **im Container**
 an (im Beispiel `/fotos`). Läuft VFS hinter einem Reverse-Proxy, muss die Callback-URL beim
 OAuth-Provider auf dessen Adresse zeigen (`https://<host>/login/oauth2/code/<id>`).
+
+Ohne Login ist VFS nur aus dem Heimnetz erreichbar (siehe „Anmeldung“ oben). Über die öffentliche
+Domain gilt das auch dann, wenn Docker die Absenderadresse durch die des Docker-Netzes ersetzt
+(etwa bei IPv6): Dann entscheidet der Name im Browser. Ein Reverse-Proxy sollte den Namen
+(`Host` oder `X-Forwarded-Host`) und den Absender (`X-Forwarded-For`) durchreichen.
 
 ## Lizenz
 

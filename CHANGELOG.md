@@ -10,6 +10,13 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Geändert
+
+- **Ohne Anmeldung nur aus dem Heimnetz:** Lesen ohne Login geht nur noch, wenn VFS über eine interne Adresse
+  aufgerufen wird (etwa `spiekeroog.fritz.box` oder `192.168.178.x`) und die Verbindung aus dem Heimnetz kommt.
+  Über eine öffentliche Domain wie `computer.segieth.cologne` führt jede Seite zur Anmeldung. Weitere interne
+  Namen mit `vfs.anonym.hosts`, ganz abschalten mit `vfs.anonym.nur-heimnetz=false`.
+
 ## 1.1.1 – 2026-12-18
 
 Vor dem KI-Lauf sehen, was hinausgehen würde, doppelt aufgenommene Ordner zusammenführen und
