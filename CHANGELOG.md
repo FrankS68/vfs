@@ -10,6 +10,15 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Vikunja einrichten:** Vikunja meldet einen gültigen Token ohne das nötige Recht genauso wie einen falschen
+  („ungültig oder abgelaufen“). „Verbindung testen“ prüft jetzt erst den Token selbst und sagt dann, welches
+  Recht fehlt (Projects → read_one, Tasks → create). Ins Feld „Projekt“ darf man einfach die Adresse des
+  Projekts aus dem Browser einfügen: Aus `…/projects/15/61` wird 15 (die 61 ist nur die Ansicht), die
+  Vikunja-Adresse kommt gleich mit. Der Browser setzt in die Felder für Token und KI-Schlüssel kein
+  gespeichertes Passwort mehr ein; beginnt ein Token nicht mit „tk_“, weist VFS darauf hin.
+
 ## 1.2.0 – 2026-12-18
 
 Hilfe und Wünsche direkt aus VFS, ein Netzlaufwerk auf mehreren Rechnern, Administration im Menü

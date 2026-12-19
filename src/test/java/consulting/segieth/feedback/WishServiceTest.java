@@ -88,6 +88,29 @@ class WishServiceTest {
     }
 
     @Test
+    void projektAusAdresse() {
+        assertEquals(15L, WishService.projectId("http://192.168.178.64:3456/projects/15/61"));
+        assertEquals(15L, WishService.projectId(" 15 "));
+        assertEquals(15L, WishService.projectId("https://v.fritz.box/projects/15"));
+        assertEquals(15L, WishService.projectId("https://v.fritz.box/projects/15?x=1"));
+        assertEquals(null, WishService.projectId("abc"));
+        assertEquals(null, WishService.projectId("0"));
+        assertEquals(null, WishService.projectId(""));
+        assertEquals("http://192.168.178.64:3456", WishService.baseUrl("http://192.168.178.64:3456/projects/15/61"));
+        assertEquals("https://v.fritz.box/vikunja", WishService.baseUrl("https://v.fritz.box/vikunja/projects/15"));
+        assertEquals(null, WishService.baseUrl("15"));
+    }
+
+    @Test
+    void panelNimmtProjektAdresse() {
+        VikunjaPanel panel = new VikunjaPanel(new WishService(repository, new FakeClient()));
+        panel.project.setValue("http://192.168.178.64:3456/projects/15/61");
+        assertEquals("15", panel.project.getValue());
+        assertEquals("http://192.168.178.64:3456", panel.url.getValue());
+        assertEquals("new-password", panel.token.getElement().getAttribute("autocomplete"));
+    }
+
+    @Test
     void titel() {
         assertEquals("Kurz", WishService.title("  Kurz \nmehr"));
         String lang = "Wort ".repeat(30);

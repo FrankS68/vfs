@@ -187,8 +187,11 @@ Nur für Admins (unten im Menü **⚙ Administration**):
 
 - **👥 Benutzer:** sperren, entsperren, zum Admin machen.
 - **🔑 Anmeldung:** Client-ID und Secret der OAuth-Anbieter.
-- **💡 Wünsche (Vikunja):** wohin der Knopf **Das ist doof** die Wünsche schickt: Adresse, Projekt
-  und API-Token. Der Token bleibt nur in der lokalen Datenbank und wird nie wieder angezeigt.
+- **💡 Wünsche (Vikunja):** wohin der Knopf **Das ist doof** die Wünsche schickt. Am einfachsten die
+  Adresse des Projekts aus dem Browser ins Feld „Projekt“ einfügen (`…/projects/15/61` → Projekt 15,
+  die Vikunja-Adresse kommt mit). Den API-Token legst du in Vikunja unter Einstellungen → API-Tokens an,
+  mit den Rechten „Projects → read_one“ und „Tasks → create“; er beginnt mit `tk_`. Er bleibt nur in der
+  lokalen Datenbank und wird nie wieder angezeigt.
 
 ## Etwas ist doof?
 Seiten:

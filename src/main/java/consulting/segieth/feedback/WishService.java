@@ -78,6 +78,30 @@ public class WishService {
         return client.createTask(s.target(), title(text), description(text, context));
     }
 
+    private static final java.util.regex.Pattern PROJECT_LINK =
+            java.util.regex.Pattern.compile("^(.*?)/projects/(\\d+)(?:[/?#].*)?$");
+
+    /**
+     * Projekt-Nummer aus der Eingabe: {@code 15} oder die Adresse aus Vikunja
+     * ({@code http://…/projects/15/61}: 15 ist das Projekt, 61 nur die Ansicht). Sonst {@code null}.
+     */
+    static @Nullable Long projectId(@Nullable String input) {
+        if (input == null) return null;
+        String in = input.strip();
+        var m = PROJECT_LINK.matcher(in);
+        String digits = m.matches() ? m.group(2) : in;
+        if (!digits.matches("\\d{1,18}")) return null;
+        long id = Long.parseLong(digits);
+        return id > 0 ? id : null;
+    }
+
+    /** Adresse von Vikunja aus der Adresse eines Projekts, sonst {@code null}. */
+    static @Nullable String baseUrl(@Nullable String projectLink) {
+        if (projectLink == null) return null;
+        var m = PROJECT_LINK.matcher(projectLink.strip());
+        return m.matches() && m.group(1).matches("https?://.+") ? m.group(1) : null;
+    }
+
     /** Erste Zeile, höchstens {@value #TITLE_LENGTH} Zeichen, mit „…“ gekürzt. */
     static String title(String text) {
         String first = text.strip().lines().findFirst().orElse("").strip();
