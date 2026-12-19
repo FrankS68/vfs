@@ -170,7 +170,7 @@ Läuft VFS auf mehreren Rechnern mit demselben Netzlaufwerk, schalte im Dialog d
 Seiten: login
 
 - **Anmelden** oben rechts, z. B. mit Google. Der erste Admin ist fest eingestellt. Weitere Admins
-  vergibt ein Admin unter **⚙ Administration**.
+  vergibt ein Admin unter **Administration**.
 - VFS ist **nur im Heimnetz** erreichbar. Von außen (z. B. über eine öffentliche Domain) gibt es
   „Kein Zugriff“, auch mit Anmeldung.
 
@@ -183,7 +183,7 @@ neu. **Änderungen** unten im Menü zeigt, was jede Version gebracht hat.
 ## Administration
 Seiten: admin
 
-Nur für Admins (unten im Menü **⚙ Administration**):
+Nur für Admins (Menüpunkt **Administration**):
 
 - **👥 Benutzer:** sperren, entsperren, zum Admin machen.
 - **🔑 Anmeldung:** Client-ID und Secret der OAuth-Anbieter.

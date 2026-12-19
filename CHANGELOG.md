@@ -10,6 +10,11 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Geändert
+
+- **Administration im Menü:** „Administration“ ist jetzt ein normaler Menüpunkt (mit Zahnrad) wie die anderen
+  Seiten, statt eines kleinen Links unten im Menü. Sichtbar weiterhin nur für Admins.
+
 ## 1.2.1 – 2026-12-19
 
 Vikunja lässt sich wieder zuverlässig einrichten: VFS sagt jetzt genau, was nicht passt.
