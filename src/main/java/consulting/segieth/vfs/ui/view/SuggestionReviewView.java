@@ -209,7 +209,8 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
     }
 
     /** Kacheln mit Häkchen; {@code onToggle} nach jeder Änderung. */
-    private static FlexLayout tiles(List<ImageFile> images, boolean checked, Map<Long, Checkbox> checks, Runnable onToggle) {
+    private static FlexLayout tiles(List<ImageFile> images, boolean checked, Map<Long, Checkbox> checks, Runnable onToggle,
+                                    String onText, String offText) {
         FlexLayout tiles = new FlexLayout();
         tiles.setFlexWrap(FlexLayout.FlexWrap.WRAP);
         tiles.getStyle().set("gap", "10px");
@@ -217,7 +218,8 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
             Checkbox cb = new Checkbox(checked);
             cb.getElement().setAttribute("aria-label", image.getName());
             checks.put(image.getId(), cb);
-            Div tile = tile(image, cb);
+            int index = checks.size() - 1;
+            Div tile = tile(image, cb, () -> ReviewImageDialog.open(images, index, checks, onText, offText));
             tile.getStyle().set("opacity", checked ? "1" : "0.6");
             cb.addValueChangeListener(e -> {
                 tile.getStyle().set("opacity", e.getValue() ? "1" : "0.6");
@@ -233,7 +235,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         showToLock("🙂 Mit Gesicht – geht nicht hinaus", service.heldBackForFaces(userId), true,
                 "Auf diesen Bildern hat VFS (auf diesem Rechner) ein Gesicht gefunden; an die KI gehen sie nicht, solange der Gesichtsschutz an ist. "
                         + "Gesperrt gehen sie auch nie hinaus, wenn der Gesichtsschutz einmal aus ist oder ein neuer "
-                        + "Lauf sie nicht erkennt. Abhaken, was nicht gesperrt werden soll (Klick aufs Bild).",
+                        + "Lauf sie nicht erkennt. Abhaken, was nicht gesperrt werden soll (Klick aufs Bild, 🔍 zeigt es groß).",
                 "Keine Bilder mit Gesicht (gesperrte stehen unter „🔒 Nie an KI senden“).",
                 this::showFaces, null);
     }
@@ -250,7 +252,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         boolean protect = service.settingsFor(userId).isProtectFaces();
         showToLock("📋 Geprüft – würde an die KI gehen", service.wouldBeSent(userId), false,
                 "Diese Bilder würde ein KI-Lauf senden: geprüft, kein Gesicht gefunden, nicht gesperrt, noch nicht "
-                        + "gesendet. Was nicht hinausgehen soll, anhaken (Klick aufs Bild) und sperren; den Rest mit "
+                        + "gesendet. Was nicht hinausgehen soll, anhaken (Klick aufs Bild, 🔍 zeigt es groß) und sperren; den Rest mit "
                         + "„An die KI senden“ schicken."
                         + (protect ? "" : " ⚠ Der Gesichtsschutz ist aus: ein Lauf schickt auch die Bilder mit Gesicht."),
                 "Keine geprüften Bilder offen. Vor einem Lauf in der Rückfrage „🙂 Nur prüfen“ wählen.",
@@ -262,7 +264,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         showToLock("📤 An die KI gesendet", service.sentToAi(userId), false,
                 "Diese Bilder hat die KI angesehen: Auf ihnen hat VFS kein Gesicht gefunden (oder der Schutz war aus), "
                         + "und sie waren nicht gesperrt. Ist eines dabei, das nicht hinausgehen soll – etwa ein übersehenes "
-                        + "Gesicht –, anhaken (Klick aufs Bild) und sperren: dann geht es nie wieder an eine KI.",
+                        + "Gesicht –, anhaken (Klick aufs Bild, 🔍 zeigt es groß) und sperren: dann geht es nie wieder an eine KI.",
                 "Keine gesendeten Bilder, die nicht gesperrt sind.",
                 this::showSent, null);
     }
@@ -287,7 +289,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
             lock.setText("🔒 " + on + (on == 1 ? " Bild" : " Bilder") + " sperren");
             lock.setEnabled(on > 0);
         };
-        FlexLayout grid = tiles(shown, checked, checks, label);
+        FlexLayout grid = tiles(shown, checked, checks, label, "🔒 Wird gesperrt", "Wird nicht gesperrt");
         label.run();
         lock.addClickListener(e -> {
             List<Long> ids = new ArrayList<>();
@@ -341,7 +343,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
                 unlock.setText("🔓 Sperre für " + on + (on == 1 ? " Bild" : " Bilder") + " aufheben");
                 unlock.setEnabled(on > 0);
             };
-            FlexLayout grid = tiles(shown, false, checks, label);
+            FlexLayout grid = tiles(shown, false, checks, label, "🔓 Sperre wird aufgehoben", "🔒 Bleibt gesperrt");
             label.run();
             unlock.addClickListener(e -> {
                 List<Long> ids = new ArrayList<>();
@@ -384,7 +386,7 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         head.setWidthFull();
         head.setFlexGrow(1, info);
 
-        Paragraph hint = new Paragraph("Abhaken, was nicht passt (Klick aufs Bild). Die angehakten bekommen den Tag, "
+        Paragraph hint = new Paragraph("Abhaken, was nicht passt (Klick aufs Bild, 🔍 zeigt es groß). Die angehakten bekommen den Tag, "
                 + "bei den anderen wird der Vorschlag verworfen.");
         hint.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "0.85em").set("margin", "0");
 
@@ -404,7 +406,9 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
             Checkbox cb = new Checkbox(true);
             cb.getElement().setAttribute("aria-label", image.getName());
             checks.put(image.getId(), cb);
-            Div tile = tile(image, cb);
+            int index = checks.size() - 1;
+            Div tile = tile(image, cb, () -> ReviewImageDialog.open(shown, index, checks,
+                    "✓ Bekommt „" + path + "“", "✕ Vorschlag wird verworfen"));
             cb.addValueChangeListener(e -> {
                 tile.getStyle().set("opacity", e.getValue() ? "1" : "0.35");
                 label.run();
@@ -435,7 +439,8 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         body.add(head, hint, actions, tiles);
     }
 
-    private static Div tile(ImageFile image, Checkbox cb) {
+    /** Kachel: Klick aufs Bild schaltet das Häkchen, 🔍 öffnet das Einzelbild. */
+    private static Div tile(ImageFile image, Checkbox cb, Runnable openSingle) {
         Component picture;
         if (image.hasThumbnail()) {
             Image img = new Image(ImageSources.thumbnail(image), image.getName());
@@ -455,11 +460,18 @@ public class SuggestionReviewView extends VerticalLayout implements BeforeEnterO
         name.getStyle().set("font-size", "0.75em").set("overflow", "hidden").set("text-overflow", "ellipsis")
                 .set("white-space", "nowrap").set("max-width", "160px").set("display", "block");
         name.getElement().setAttribute("title", image.getAddress());
-        Div tile = new Div(picture, name, cb);
+        Button zoom = new Button("🔍", e -> openSingle.run());
+        zoom.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_CONTRAST);
+        zoom.setTooltipText("Einzelbild: groß ansehen, blättern, an- und abhaken");
+        zoom.getElement().setAttribute("aria-label", image.getName() + " groß ansehen");
+        zoom.getStyle().set("position", "absolute").set("top", "2px").set("right", "2px").set("margin", "0")
+                .set("min-width", "0").set("padding", "0 6px").set("background", "rgba(255,255,255,0.85)");
+        Div tile = new Div(picture, name, cb, zoom);
         tile.getStyle().set("position", "relative").set("cursor", "pointer").set("width", "160px");
         cb.getStyle().set("position", "absolute").set("top", "2px").set("left", "2px")
                 .set("background", "rgba(255,255,255,0.85)").set("border-radius", "4px");
         picture.getElement().addEventListener("click", e -> cb.setValue(!cb.getValue()));
+        picture.getElement().addEventListener("dblclick", e -> openSingle.run());
         return tile;
     }
 }
