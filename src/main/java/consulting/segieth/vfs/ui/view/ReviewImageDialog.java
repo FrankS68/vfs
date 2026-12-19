@@ -117,7 +117,7 @@ final class ReviewImageDialog {
             prev.setEnabled(idx[0] > 0);
             next.setEnabled(idx[0] < images.size() - 1);
             full.setAlt(current.getName());
-            full.setSrc(current.hasThumbnail() ? ImageSources.thumbnail(current) : "icons/icon.png");
+            if (current.hasThumbnail()) full.setSrc(ImageSources.thumbnail(current)); else full.setSrc("icons/icon.png");
             if (current.isPicture()) {
                 // Original nachladen; die Platte kann langsam sein
                 UI ui = UI.getCurrent();
