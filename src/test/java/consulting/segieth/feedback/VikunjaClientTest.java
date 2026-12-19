@@ -32,6 +32,8 @@ class VikunjaClientTest {
     final List<Request> requests = new ArrayList<>();
     int status = 200;
     String answer = "{}";
+    /** Abweichende Antworten je Pfad: Status und Text. */
+    final java.util.Map<String, Object[]> byPath = new java.util.HashMap<>();
 
     @BeforeEach
     void start() throws IOException {
@@ -50,8 +52,10 @@ class VikunjaClientTest {
         requests.add(new Request(ex.getRequestMethod(), ex.getRequestURI().getPath(),
                 ex.getRequestHeaders().getFirst("Authorization"),
                 new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
-        byte[] out = answer.getBytes(StandardCharsets.UTF_8);
-        ex.sendResponseHeaders(status, out.length);
+        Object[] special = byPath.get(ex.getRequestURI().getPath());
+        int code = special != null ? (int) special[0] : status;
+        byte[] out = (special != null ? (String) special[1] : answer).getBytes(StandardCharsets.UTF_8);
+        ex.sendResponseHeaders(code, out.length);
         ex.getResponseBody().write(out);
         ex.close();
     }
@@ -77,8 +81,44 @@ class VikunjaClientTest {
     void projektPruefen() {
         answer = "{\"id\":3,\"title\":\"VFS-Wünsche\"}";
         assertEquals("VFS-Wünsche", new VikunjaClient().projectTitle(new Target(base, 3, "t")));
-        assertEquals("GET", requests.get(0).method());
-        assertEquals("/api/v1/projects/3", requests.get(0).path());
+        assertEquals("/api/v1/token/test", requests.get(0).path(), "erst den Token selbst");
+        assertEquals("GET", requests.get(1).method());
+        assertEquals("/api/v1/projects/3", requests.get(1).path());
+    }
+
+    /** Vikunja meldet fehlende Rechte wie einen falschen Token mit 401; der Token-Test unterscheidet. */
+    @Test
+    void gueltigerTokenOhneRecht() {
+        byPath.put("/api/v1/token/test", new Object[] {200, "{\"message\":\"ok\"}"});
+        status = 401;
+        answer = "{\"code\":11,\"message\":\"missing, malformed, expired or otherwise invalid token provided\"}";
+        String m = assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 15, "tk_abc"))).getMessage();
+        assertTrue(m.contains("gültig, darf das Projekt aber nicht lesen"), m);
+        assertTrue(m.contains("Projects → read_one"), m);
+
+        m = assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().createTask(new Target(base, 15, "tk_abc"), "t", "d")).getMessage();
+        assertTrue(m.contains("Tasks → create"), m);
+    }
+
+    @Test
+    void tokenOhneTk() {
+        status = 401;
+        String m = assertThrows(VikunjaException.class,
+                () -> new VikunjaClient().projectTitle(new Target(base, 3, "passwort"))).getMessage();
+        assertTrue(m.contains("ungültig oder abgelaufen"), m);
+        assertTrue(m.contains("gespeichertes Passwort"), m);
+        assertFalse(VikunjaClient.invalidToken("tk_x").contains("Passwort"));
+        assertEquals(1, requests.size(), "ungültiger Token: Projekt gar nicht erst abfragen");
+    }
+
+    /** Altes Vikunja ohne /token/test: dann entscheidet das Projekt. */
+    @Test
+    void ohneTokenTest() {
+        byPath.put("/api/v1/token/test", new Object[] {404, "{}"});
+        answer = "{\"id\":3,\"title\":\"Alt\"}";
+        assertEquals("Alt", new VikunjaClient().projectTitle(new Target(base, 3, "tk_t")));
     }
 
     @Test

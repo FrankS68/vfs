@@ -77,6 +77,7 @@ class AiSettingsForm extends VerticalLayout {
 
         apiKey.setWidthFull();
         apiKey.setRevealButtonVisible(false);
+        apiKey.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD); // kein gespeichertes Passwort einsetzen
         apiKey.setPlaceholder(settings.hasApiKey() ? "gespeichert – leer lassen, um ihn zu behalten" : "");
 
         forgetKey = new Button("Schlüssel löschen", e -> {

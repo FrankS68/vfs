@@ -57,10 +57,31 @@ public class VikunjaClient {
         this.timeout = timeout;
     }
 
-    /** Prüft Adresse, Token und Projekt; liefert den Namen des Projekts. */
+    /** Recht im Vikunja-Token für „Verbindung testen“ (GET /projects/{id}). */
+    static final String RIGHT_PROJECT = "Projects → read_one";
+    /** Recht im Vikunja-Token für „Das ist doof“ (PUT /projects/{id}/tasks). */
+    static final String RIGHT_TASK = "Tasks → create";
+
+    /**
+     * Prüft Adresse, Token und Projekt; liefert den Namen des Projekts. Zuerst den Token selbst
+     * ({@code /token/test} prüft keine Rechte), denn Vikunja meldet einen gültigen Token ohne das
+     * nötige Recht genauso mit 401 wie einen falschen.
+     */
     public String projectTitle(Target target) {
-        JsonNode project = send(target, request(target, "/projects/" + target.projectId()).GET());
+        checkToken(target);
+        JsonNode project = send(target, request(target, "/projects/" + target.projectId()).GET(),
+                "Der Token ist gültig, darf das Projekt aber nicht lesen: im Vikunja-Token das Recht „"
+                        + RIGHT_PROJECT + "“ anhaken.");
         return project.path("title").asString("Projekt " + target.projectId());
+    }
+
+    /** Ist der Token überhaupt gültig? Ältere Vikunja ohne {@code /token/test} (404) gelten als ja. */
+    void checkToken(Target target) {
+        try {
+            send(target, request(target, "/token/test").GET(), null);
+        } catch (NotFound e) {
+            // gibt es erst seit Vikunja 0.22; dann entscheidet die Abfrage des Projekts
+        }
     }
 
     /** Legt im Projekt eine Aufgabe an. {@code description} ist HTML. */
@@ -70,11 +91,19 @@ public class VikunjaClient {
         body.put("description", description);
         JsonNode task = send(target, request(target, "/projects/" + target.projectId() + "/tasks")
                 .header("Content-Type", "application/json")
-                .PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))));
+                .PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))),
+                "Vikunja lehnt den Token ab: ungültig, abgelaufen oder ohne das Recht „" + RIGHT_TASK + "“.");
         long id = task.path("id").asLong();
         String identifier = task.path("identifier").asString("");
         if (identifier.isBlank()) identifier = "#" + task.path("index").asLong(id);
         return new Task(id, identifier, webBase(target.baseUrl()) + "/tasks/" + id);
+    }
+
+    /** 404 – beim Projekt „gibt es nicht“, beim Token-Test „zu altes Vikunja“. */
+    static class NotFound extends VikunjaException {
+        NotFound(String message) {
+            super(message);
+        }
     }
 
     private HttpRequest.Builder request(Target target, String path) {
@@ -87,7 +116,11 @@ public class VikunjaClient {
                 .header("Authorization", "Bearer " + target.token().strip());
     }
 
-    private JsonNode send(Target target, HttpRequest.Builder request) {
+    /**
+     * @param unauthorized Meldung bei 401, wenn der Token schon geprüft ist; {@code null}: der Token
+     *                     selbst ist ungültig
+     */
+    private JsonNode send(Target target, HttpRequest.Builder request, @Nullable String unauthorized) {
         HttpResponse<String> response;
         try {
             response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
@@ -105,13 +138,25 @@ public class VikunjaClient {
             return json;
         }
         String message = json == null ? "" : json.path("message").asString("");
+        if (status == 404) {
+            throw new NotFound("Projekt " + target.projectId() + " gibt es nicht, oder die Adresse stimmt nicht.");
+        }
         throw new VikunjaException(switch (status) {
-            case 401 -> "Vikunja lehnt den Token ab (ungültig oder abgelaufen).";
+            case 401 -> unauthorized != null ? unauthorized : invalidToken(target.token());
             case 403 -> "Der Token darf in Projekt " + target.projectId() + " nichts anlegen"
-                    + " (Rechte „Projekte“ und „Aufgaben“ nötig).";
-            case 404 -> "Projekt " + target.projectId() + " gibt es nicht, oder die Adresse stimmt nicht.";
+                    + " (Rechte „" + RIGHT_PROJECT + "“ und „" + RIGHT_TASK + "“ nötig, und Zugriff aufs Projekt).";
             default -> "Vikunja antwortet mit HTTP " + status + (message.isBlank() ? "" : ": " + message);
         });
+    }
+
+    /** Vikunja-Tokens beginnen mit {@code tk_}; sonst hat oft der Browser ein Passwort eingesetzt. */
+    static String invalidToken(@Nullable String token) {
+        String text = "Vikunja lehnt den Token ab (ungültig oder abgelaufen).";
+        if (token != null && !token.strip().startsWith("tk_")) {
+            text += " Vikunja-Tokens beginnen mit „tk_“ – hat der Browser vielleicht ein gespeichertes Passwort"
+                    + " eingesetzt?";
+        }
+        return text;
     }
 
     private static @Nullable JsonNode parse(@Nullable String body) {
