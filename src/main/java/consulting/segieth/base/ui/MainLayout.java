@@ -82,14 +82,10 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
             }
         });
         RouterLink changelog = createChangelogLink();
-        // nur für Admins: Benutzer und OAuth-Provider (Bausteine aus witch-auth)
-        RouterLink admin = currentUser.get().isPresent() && AdminView.isAdmin() ? createAdminLink() : null;
-        RouterLink first = admin != null ? admin : changelog;
         if (explorerIntegration.getIfAvailable() == null || !explorerIntegration.getIfAvailable().isAvailable()) {
             // sonst schiebt schon der Explorer-Schalter alles Weitere nach unten
-            first.getStyle().set("margin-top", "auto");
+            changelog.getStyle().set("margin-top", "auto");
         }
-        if (admin != null) addToDrawer(admin);
         addToDrawer(changelog);
         addToNavbar(createNavbar());
     }
@@ -180,15 +176,6 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         link.getStyle()
                 .set("font-size", "var(--lumo-font-size-s)")
                 .set("padding", "var(--lumo-space-s) var(--lumo-space-m) var(--lumo-space-m)");
-        return link;
-    }
-
-    /** Klein unten im Menü, über „Änderungen“: Administration (nur Admins). */
-    private RouterLink createAdminLink() {
-        RouterLink link = new RouterLink("⚙ Administration", AdminView.class);
-        link.getStyle()
-                .set("font-size", "var(--lumo-font-size-s)")
-                .set("padding", "var(--lumo-space-s) var(--lumo-space-m) 0");
         return link;
     }
 
@@ -311,6 +298,10 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
         if (updates != null && currentUser.get().isPresent() && AdminView.isAdmin()) {
             updatesItem = new SideNavItem("Updates", UpdateView.class, new Icon(VaadinIcon.DOWNLOAD));
             nav.addItem(updatesItem);
+        }
+        // nur für Admins: Benutzer, OAuth-Provider (Bausteine aus witch-auth) und Vikunja
+        if (currentUser.get().isPresent() && AdminView.isAdmin()) {
+            nav.addItem(new SideNavItem("Administration", AdminView.class, new Icon(VaadinIcon.COG)));
         }
         return nav;
     }
