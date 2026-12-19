@@ -10,6 +10,13 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Einzelbild in den KI-Vorschlägen:** Beim Prüfen eines Vorschlags (und in „Geprüft“, „Gesendet“, „Mit Gesicht“
+  und „Gesperrt“) öffnet 🔍 auf einer Kachel oder ein Doppelklick das Bild groß. Mit ← → blättert man durch die
+  Kacheln, mit der Leertaste oder dem Knopf unten setzt oder nimmt man das Häkchen; die Kacheln dahinter
+  zeigen es gleich mit.
+
 ### Geändert
 
 - **Administration im Menü:** „Administration“ ist jetzt ein normaler Menüpunkt (mit Zahnrad) wie die anderen
