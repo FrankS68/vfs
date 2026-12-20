@@ -10,6 +10,10 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+## 1.2.2 – 2026-12-20
+
+KI-Vorschläge lassen sich jetzt am großen Einzelbild prüfen, und die Administration ist ein normaler Menüpunkt.
+
 ### Neu
 
 - **Einzelbild in den KI-Vorschlägen:** Beim Prüfen eines Vorschlags (und in „Geprüft“, „Gesendet“, „Mit Gesicht“
