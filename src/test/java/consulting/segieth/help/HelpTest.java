@@ -70,7 +70,7 @@ class HelpTest {
         Help help = Help.bundled();
         assertTrue(help.topics().size() >= 10);
         for (String page : List.of("", "gallery", "triage", "duplicates", "imagelist", "filesystem-list",
-                "ki-vorschlaege", "ki-einstellungen", "admin", "updates", "aenderungen")) {
+                "ki-vorschlaege", "ki-einstellungen", "wuensche", "admin", "updates", "aenderungen")) {
             assertFalse(help.forPage(page).isEmpty(), "Thema für Seite „" + page + "“");
         }
         assertFalse(help.search("Tasten 1–9").isEmpty());

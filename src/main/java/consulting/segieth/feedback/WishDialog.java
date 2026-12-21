@@ -9,7 +9,6 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.data.value.ValueChangeMode;
@@ -77,8 +76,10 @@ public class WishDialog extends Dialog {
         Anchor link = new Anchor(task.url(), task.identifier());
         link.setTarget("_blank");
         link.getStyle().set("color", "inherit").set("text-decoration", "underline");
-        HorizontalLayout row = new HorizontalLayout(new Span("Danke! Dein Wunsch steht in Vikunja:"), link);
-        row.setAlignItems(com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.BASELINE);
+        // ein Absatz, damit der Text als Ganzes umbricht
+        com.vaadin.flow.component.html.Div row = new com.vaadin.flow.component.html.Div(
+                new Span("Danke! Dein Wunsch steht in Vikunja: "), link,
+                new Span(". Alle deine Wünsche: „Meine Wünsche“ im Menü."));
         n.add(row);
         n.open();
     }

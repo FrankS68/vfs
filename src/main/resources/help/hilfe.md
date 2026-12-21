@@ -190,11 +190,16 @@ Nur für Admins (Menüpunkt **Administration**):
 - **💡 Wünsche (Vikunja):** wohin der Knopf **Das ist doof** die Wünsche schickt. Am einfachsten die
   Adresse des Projekts aus dem Browser ins Feld „Projekt“ einfügen (`…/projects/15/61` → Projekt 15,
   die Vikunja-Adresse kommt mit). Den API-Token legst du in Vikunja unter Einstellungen → API-Tokens an,
-  mit den Rechten „Projects → read_one“ und „Tasks → create“; er beginnt mit `tk_`. Er bleibt nur in der
+  mit den Rechten „Projects → read_one“, „Tasks → create“ und (für den Stand unter „Meine Wünsche“)
+  „Tasks → read_one“; er beginnt mit `tk_`. Er bleibt nur in der
   lokalen Datenbank und wird nie wieder angezeigt.
 
-## Etwas ist doof?
-Seiten:
+## Etwas ist doof? Meine Wünsche
+Seiten: wuensche
 
 Oben rechts **👎 Das ist doof**: kurz aufschreiben, was stört oder fehlt. Der Wunsch landet als
 Aufgabe in Vikunja, zusammen mit der Seite, auf der du warst, deinem Namen und der VFS-Version.
+
+Unter **Meine Wünsche** im Menü stehen alle deine Wünsche mit ihrem Stand in Vikunja: *offen*,
+*✅ erledigt* oder *gelöscht*. Ein Klick auf die Nummer öffnet den Wunsch in Vikunja. Admins können
+mit dem Häkchen **Wünsche aller Benutzer** auch die der anderen sehen.

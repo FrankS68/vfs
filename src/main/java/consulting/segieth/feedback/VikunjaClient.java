@@ -61,6 +61,11 @@ public class VikunjaClient {
     static final String RIGHT_PROJECT = "Projects → read_one";
     /** Recht im Vikunja-Token für „Das ist doof“ (PUT /projects/{id}/tasks). */
     static final String RIGHT_TASK = "Tasks → create";
+    /** Recht im Vikunja-Token für den Status auf „Meine Wünsche“ (GET /tasks/{id}). */
+    static final String RIGHT_STATUS = "Tasks → read_one";
+
+    /** Stand einer Aufgabe in Vikunja. */
+    public enum TaskState { OPEN, DONE, GONE }
 
     /**
      * Prüft Adresse, Token und Projekt; liefert den Namen des Projekts. Zuerst den Token selbst
@@ -97,6 +102,17 @@ public class VikunjaClient {
         String identifier = task.path("identifier").asString("");
         if (identifier.isBlank()) identifier = "#" + task.path("index").asLong(id);
         return new Task(id, identifier, webBase(target.baseUrl()) + "/tasks/" + id);
+    }
+
+    /** Ist die Aufgabe erledigt? Gelöschte Aufgaben (404) melden {@link TaskState#GONE}. */
+    public TaskState taskState(Target target, long taskId) {
+        try {
+            JsonNode task = send(target, request(target, "/tasks/" + taskId).GET(),
+                    "Für den Status braucht der Vikunja-Token das Recht „" + RIGHT_STATUS + "“.");
+            return task.path("done").asBoolean(false) ? TaskState.DONE : TaskState.OPEN;
+        } catch (NotFound e) {
+            return TaskState.GONE;
+        }
     }
 
     /** 404 – beim Projekt „gibt es nicht“, beim Token-Test „zu altes Vikunja“. */
