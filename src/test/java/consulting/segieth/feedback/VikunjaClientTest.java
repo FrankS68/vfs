@@ -155,6 +155,21 @@ class VikunjaClientTest {
     }
 
     @Test
+    void standDerAufgabe() {
+        byPath.put("/api/v1/tasks/1", new Object[] {200, "{\"id\":1,\"done\":true}"});
+        byPath.put("/api/v1/tasks/2", new Object[] {200, "{\"id\":2,\"done\":false}"});
+        byPath.put("/api/v1/tasks/3", new Object[] {404, "{\"code\":4002,\"message\":\"The task does not exist.\"}"});
+        byPath.put("/api/v1/tasks/4", new Object[] {401, "{\"code\":11}"});
+        VikunjaClient c = new VikunjaClient();
+        Target t = new Target(base, 15, "tk_x");
+        assertEquals(VikunjaClient.TaskState.DONE, c.taskState(t, 1));
+        assertEquals(VikunjaClient.TaskState.OPEN, c.taskState(t, 2));
+        assertEquals(VikunjaClient.TaskState.GONE, c.taskState(t, 3));
+        String m = assertThrows(VikunjaException.class, () -> c.taskState(t, 4)).getMessage();
+        assertTrue(m.contains("Tasks → read_one"), m);
+    }
+
+    @Test
     void adresse() {
         assertEquals("https://v.fritz.box", VikunjaClient.webBase("https://v.fritz.box/api/v1/"));
         assertEquals("https://v.fritz.box/vikunja", VikunjaClient.webBase(" https://v.fritz.box/vikunja// "));

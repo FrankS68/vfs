@@ -66,8 +66,8 @@ public class VikunjaPanel extends VerticalLayout {
         // sonst setzt der Browser gern ein gespeichertes Passwort ein
         token.setAutocomplete(Autocomplete.NEW_PASSWORD);
         token.setHelperText("In Vikunja unter Einstellungen → API-Tokens anlegen (beginnt mit „tk_“), mit den "
-                + "Rechten „" + VikunjaClient.RIGHT_PROJECT + "“ und „" + VikunjaClient.RIGHT_TASK
-                + "“. Bleibt nur in der lokalen Datenbank.");
+                + "Rechten „" + VikunjaClient.RIGHT_PROJECT + "“, „" + VikunjaClient.RIGHT_TASK + "“ und, für den "
+                + "Stand unter „Meine Wünsche“, „" + VikunjaClient.RIGHT_STATUS + "“. Bleibt nur in der lokalen Datenbank.");
         token.setPlaceholder(settings.hasApiToken() ? SAVED : "");
 
         forget.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_SMALL);

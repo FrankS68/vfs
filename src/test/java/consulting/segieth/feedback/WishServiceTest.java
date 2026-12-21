@@ -24,6 +24,7 @@ import consulting.segieth.feedback.VikunjaClient.VikunjaException;
 class WishServiceTest {
 
     @Autowired VikunjaSettingsRepository repository;
+    @Autowired WishRepository wishRepository;
 
     /** Merkt sich, was an Vikunja ginge. */
     static class FakeClient extends VikunjaClient {
@@ -33,6 +34,19 @@ class WishServiceTest {
         public Task createTask(Target target, String title, String description) {
             calls.add(new Object[] {target, title, description});
             return new Task(5, "#5", target.baseUrl() + "/tasks/5");
+        }
+
+        final java.util.Map<Long, VikunjaClient.TaskState> states = new java.util.HashMap<>();
+        int tokenChecks;
+
+        @Override
+        void checkToken(Target target) {
+            tokenChecks++;
+        }
+
+        @Override
+        public VikunjaClient.TaskState taskState(Target target, long taskId) {
+            return states.getOrDefault(taskId, VikunjaClient.TaskState.OPEN);
         }
 
         @Override
@@ -45,13 +59,14 @@ class WishServiceTest {
     @AfterEach
     void aufraeumen() {
         repository.deleteAll();
+        wishRepository.deleteAll();
     }
 
     @Test
     void einrichtenUndAbschicken() {
         FakeClient client = new FakeClient();
-        WishService wishes = new WishService(repository, client);
-        WishService.Context ctx = new WishService.Context("/gallery?folder=a", "Frank", "1.2.0");
+        WishService wishes = new WishService(repository, wishRepository, client);
+        WishService.Context ctx = new WishService.Context("/gallery?folder=a", "u1", "Frank", "1.2.0");
 
         assertFalse(wishes.isConfigured());
         assertTrue(assertThrows(VikunjaException.class, () -> wishes.submit("x", ctx)).getMessage()
@@ -103,11 +118,42 @@ class WishServiceTest {
 
     @Test
     void panelNimmtProjektAdresse() {
-        VikunjaPanel panel = new VikunjaPanel(new WishService(repository, new FakeClient()));
+        VikunjaPanel panel = new VikunjaPanel(new WishService(repository, wishRepository, new FakeClient()));
         panel.project.setValue("http://192.168.178.64:3456/projects/15/61");
         assertEquals("15", panel.project.getValue());
         assertEquals("http://192.168.178.64:3456", panel.url.getValue());
         assertEquals("new-password", panel.token.getElement().getAttribute("autocomplete"));
+    }
+
+    /** Abgeschickte Wünsche merkt sich VFS; „Meine Wünsche“ zeigt sie mit dem Stand aus Vikunja. */
+    @Test
+    void meineWuensche() {
+        FakeClient client = new FakeClient();
+        java.time.Instant t0 = java.time.Instant.parse("2026-12-20T10:00:00Z");
+        WishService wishes = new WishService(repository, wishRepository, client,
+                java.time.Clock.fixed(t0, java.time.ZoneOffset.UTC));
+        assertThrows(VikunjaException.class, () -> new WishService(repository, wishRepository, client)
+                .states(List.of()), "nur wenn eingerichtet");
+        wishes.save("https://v.fritz.box", 15L, "tk_x");
+
+        wishes.submit("Sortieren nach Datum", new WishService.Context("/gallery", "u1", "Frank", "1"));
+        wishes.submit("Dunkles Design", new WishService.Context("/", "u2", "Anna", "1"));
+        wishes.submit("Ohne Login", new WishService.Context("/", null, "nicht angemeldet", "1"));
+
+        List<Wish> mine = wishes.wishes("u1", false);
+        assertEquals(1, mine.size());
+        Wish w = mine.get(0);
+        assertEquals("Sortieren nach Datum", w.getTitle());
+        assertEquals("Frank", w.getUserName());
+        assertEquals(5, w.getTaskId());
+        assertEquals("#5", w.getIdentifier());
+        assertEquals("https://v.fritz.box/tasks/5", w.getUrl());
+        assertEquals(t0, w.getCreatedAt());
+        assertEquals(3, wishes.wishes("u1", true).size(), "Admin: alle, auch ohne Login");
+
+        client.states.put(5L, VikunjaClient.TaskState.DONE);
+        assertEquals(java.util.Map.of(5L, VikunjaClient.TaskState.DONE), wishes.states(mine));
+        assertEquals(1, client.tokenChecks, "Token einmal prüfen, dann je Aufgabe");
     }
 
     @Test
@@ -121,8 +167,8 @@ class WishServiceTest {
 
     @Test
     void dialogOhneVikunja() {
-        WishDialog dialog = new WishDialog(new WishService(repository, new FakeClient()),
-                new WishService.Context("/", "x", "1"));
+        WishDialog dialog = new WishDialog(new WishService(repository, wishRepository, new FakeClient()),
+                new WishService.Context("/", null, "x", "1"));
         assertFalse(dialog.text.isEnabled());
         assertFalse(dialog.send.isEnabled());
     }

@@ -10,6 +10,12 @@ Merge auf main baut dann das Release `vX.Y.Z` samt Tag.
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Meine Wünsche** (im Menü, angemeldet): alles, was man mit „👎 Das ist doof“ abgeschickt hat, mit Datum,
+  Titel, Link nach Vikunja und dem Stand von dort (offen, ✅ erledigt, gelöscht). Admins sehen auf Wunsch die
+  Wünsche aller Benutzer. Für den Stand braucht der Vikunja-Token zusätzlich das Recht „Tasks → read_one“.
+
 ## 1.2.2 – 2026-12-20
 
 KI-Vorschläge lassen sich jetzt am großen Einzelbild prüfen, und die Administration ist ein normaler Menüpunkt.

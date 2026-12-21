@@ -1,5 +1,10 @@
 package consulting.segieth.feedback;
 
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,6 +12,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import consulting.segieth.feedback.VikunjaClient.Target;
 import consulting.segieth.feedback.VikunjaClient.Task;
+import consulting.segieth.feedback.VikunjaClient.TaskState;
 import consulting.segieth.feedback.VikunjaClient.VikunjaException;
 
 /**
@@ -20,15 +26,27 @@ public class WishService {
     static final int TITLE_LENGTH = 80;
 
     private final VikunjaSettingsRepository repository;
+    private final WishRepository wishes;
     private final VikunjaClient client;
+    private final Clock clock;
 
-    public WishService(VikunjaSettingsRepository repository, VikunjaClient client) {
-        this.repository = repository;
-        this.client = client;
+    @org.springframework.beans.factory.annotation.Autowired
+    public WishService(VikunjaSettingsRepository repository, WishRepository wishes, VikunjaClient client) {
+        this(repository, wishes, client, Clock.systemDefaultZone());
     }
 
-    /** Woher der Wunsch kommt: Seite, Benutzer, VFS-Version. */
-    public record Context(String page, String user, String version) {}
+    WishService(VikunjaSettingsRepository repository, WishRepository wishes, VikunjaClient client, Clock clock) {
+        this.repository = repository;
+        this.wishes = wishes;
+        this.client = client;
+        this.clock = clock;
+    }
+
+    /**
+     * Woher der Wunsch kommt: Seite, Benutzer (Kennung {@code null} ohne Anmeldung, Name),
+     * VFS-Version.
+     */
+    public record Context(String page, @Nullable String userId, String user, String version) {}
 
     @Transactional(readOnly = true)
     public VikunjaSettings settings() {
@@ -75,7 +93,32 @@ public class WishService {
             throw new VikunjaException("Vikunja ist noch nicht eingerichtet. Ein Admin trägt es unter "
                     + "„⚙ Administration“ → „💡 Wünsche (Vikunja)“ ein.");
         }
-        return client.createTask(s.target(), title(text), description(text, context));
+        String title = title(text);
+        Task task = client.createTask(s.target(), title, description(text, context));
+        wishes.save(new Wish(context.userId(), context.user(), title, task, clock.instant()));
+        return task;
+    }
+
+    /** Die Wünsche eines Benutzers, neueste zuerst; mit {@code all} die aller Benutzer. */
+    @Transactional(readOnly = true)
+    public List<Wish> wishes(String userId, boolean all) {
+        return all ? wishes.findAllByOrderByCreatedAtDesc() : wishes.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    /**
+     * Stand der Aufgaben in Vikunja, je Aufgaben-Nummer. Wirft {@link VikunjaException}, wenn Vikunja
+     * nicht eingerichtet, nicht erreichbar oder der Token ohne das Recht dafür ist.
+     */
+    public Map<Long, TaskState> states(List<Wish> list) {
+        VikunjaSettings s = settings();
+        if (!s.isComplete()) throw new VikunjaException("Vikunja ist nicht eingerichtet, der Stand fehlt.");
+        Map<Long, TaskState> states = new LinkedHashMap<>();
+        if (list.isEmpty()) return states;
+        client.checkToken(s.target());
+        for (Wish w : list) {
+            states.computeIfAbsent(w.getTaskId(), id -> client.taskState(s.target(), id));
+        }
+        return states;
     }
 
     private static final java.util.regex.Pattern PROJECT_LINK =

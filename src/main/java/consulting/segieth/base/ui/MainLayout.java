@@ -39,6 +39,7 @@ import consulting.segieth.ExplorerIntegration;
 import consulting.segieth.admin.AdminView;
 import consulting.segieth.changelog.ChangelogView;
 import consulting.segieth.feedback.WishDialog;
+import consulting.segieth.feedback.WishListView;
 import consulting.segieth.feedback.WishService;
 import consulting.segieth.help.Help;
 import consulting.segieth.help.HelpDialog;
@@ -258,8 +259,9 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
     /** Woher ein Wunsch kommt: Seite samt Parametern, Benutzer, Version. */
     private WishService.Context wishContext() {
         String page = "/" + UI.getCurrent().getInternals().getActiveViewLocation().getPathWithQueryParameters();
+        String userId = currentUser.get().map(u -> u.getUserId().toString()).orElse(null);
         String user = currentUser.get().map(u -> u.getPreferredUsername()).orElse("nicht angemeldet");
-        return new WishService.Context(page, user, version);
+        return new WishService.Context(page, userId, user, version);
     }
 
     private Component createHeader() {
@@ -293,6 +295,7 @@ public final class MainLayout extends AppLayout implements AfterNavigationObserv
             suggestionsItem = new SideNavItem("KI-Vorschläge", SuggestionReviewView.class, new Icon(VaadinIcon.LIGHTBULB));
             nav.addItem(suggestionsItem);
             nav.addItem(new SideNavItem("KI-Einstellungen", AiSettingsView.class, new Icon(VaadinIcon.MAGIC)));
+            nav.addItem(new SideNavItem("Meine Wünsche", WishListView.class, new Icon(VaadinIcon.COMMENT_ELLIPSIS_O)));
         }
         // nur für Admins: wer Updates lädt und VFS neu startet, entscheidet der Admin
         if (updates != null && currentUser.get().isPresent() && AdminView.isAdmin()) {

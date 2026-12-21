@@ -106,7 +106,9 @@ Wichtige Regeln:
 - **Hilfe und Wünsche:** Oben rechts öffnet „❓ Wie geht das?“ die Hilfe (aus
   `src/main/resources/help/hilfe.md`; die Zeile `Seiten:` unter einem Thema legt fest, auf welchen Seiten
   es zuerst kommt). „👎 Das ist doof“ legt einen Wunsch als Aufgabe in Vikunja an
-  (`PUT /api/v1/projects/{id}/tasks`), mit Seite, Benutzer und Version. Adresse, Projekt (Nummer oder einfach die Adresse
+  (`PUT /api/v1/projects/{id}/tasks`), mit Seite, Benutzer und Version. „Meine Wünsche“ im Menü listet die
+  abgeschickten Wünsche (in der lokalen DB gemerkt) mit dem Stand aus Vikunja (`GET /api/v1/tasks/{id}`,
+  Recht „Tasks → read_one“); Admins sehen die aller. Adresse, Projekt (Nummer oder einfach die Adresse
   des Projekts, `…/projects/15/61` → 15) und API-Token (Rechte „Projects → read_one“ und „Tasks → create“) trägt ein Admin unter „Administration“ → „💡 Wünsche
   (Vikunja)“ ein; der Token liegt nur in der lokalen Datenbank und wird nie wieder angezeigt.
 - Beim Start entfernt VFS doppelte DB-Einträge (gleiche Adresse und System) und ergänzt fehlende
