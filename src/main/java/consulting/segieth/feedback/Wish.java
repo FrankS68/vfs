@@ -32,6 +32,10 @@ public class Wish {
     @Column(nullable = false, length = 200)
     private String title;
 
+    /** Der ganze Text des Wunsches; {@code null} bei Wünschen, die VFS vor 1.3 gemerkt hat. */
+    @Column(length = 5000)
+    private String text;
+
     @Column(name = "task_id", nullable = false)
     private long taskId;
 
@@ -46,10 +50,12 @@ public class Wish {
 
     protected Wish() {}
 
-    public Wish(String userId, String userName, String title, VikunjaClient.Task task, Instant createdAt) {
+    public Wish(String userId, String userName, String title, String text, VikunjaClient.Task task,
+            Instant createdAt) {
         this.userId = userId;
         this.userName = userName;
         this.title = title;
+        this.text = text;
         this.taskId = task.id();
         this.identifier = task.identifier();
         this.url = task.url();
@@ -60,6 +66,8 @@ public class Wish {
     public String getUserId() { return userId; }
     public String getUserName() { return userName; }
     public String getTitle() { return title; }
+    /** Der ganze Text; bei alten Wünschen ohne gemerkten Text der Titel. */
+    public String getText() { return text == null || text.isBlank() ? title : text; }
     public long getTaskId() { return taskId; }
     public String getIdentifier() { return identifier; }
     public String getUrl() { return url; }

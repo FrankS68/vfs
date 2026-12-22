@@ -200,6 +200,6 @@ Seiten: wuensche
 Oben rechts **👎 Das ist doof**: kurz aufschreiben, was stört oder fehlt. Der Wunsch landet als
 Aufgabe in Vikunja, zusammen mit der Seite, auf der du warst, deinem Namen und der VFS-Version.
 
-Unter **Meine Wünsche** im Menü stehen alle deine Wünsche mit ihrem Stand in Vikunja: *offen*,
-*✅ erledigt* oder *gelöscht*. Ein Klick auf die Nummer öffnet den Wunsch in Vikunja. Admins können
+Unter **Meine Wünsche** im Menü stehen alle deine Wünsche mit ihrem Text und ihrem Stand: *offen*,
+*✅ erledigt* oder *gelöscht*. Admins können
 mit dem Häkchen **Wünsche aller Benutzer** auch die der anderen sehen.

@@ -13,7 +13,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
-import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
@@ -28,8 +27,8 @@ import de.witchcafe.auth.CurrentUser;
 import jakarta.annotation.security.PermitAll;
 
 /**
- * „Meine Wünsche“ (Menü, angemeldet): was man mit „👎 Das ist doof“ abgeschickt hat, mit Link nach
- * Vikunja und dem Stand von dort. Admins können die Wünsche aller sehen.
+ * „Meine Wünsche“ (Menü, angemeldet): was man mit „👎 Das ist doof“ abgeschickt hat, mit dem Text
+ * und dem Stand aus Vikunja. Admins können die Wünsche aller sehen.
  */
 @Route(WishListView.ROUTE)
 @PageTitle("Meine Wünsche")
@@ -58,8 +57,8 @@ public class WishListView extends VerticalLayout {
         this.admin = AdminView.isAdmin();
         setSizeFull();
 
-        Paragraph intro = new Paragraph("Was du mit „👎 Das ist doof“ (oben rechts) abgeschickt hast. "
-                + "Der Text steht in Vikunja; ein Klick auf die Nummer öffnet ihn dort.");
+        Paragraph intro = new Paragraph("Was du mit „👎 Das ist doof“ (oben rechts) abgeschickt hast, "
+                + "und wie weit es ist.");
         intro.getStyle().set("color", "var(--lumo-secondary-text-color)").set("margin-top", "0");
 
         grid.addThemeVariants(GridVariant.LUMO_ROW_STRIPES);
@@ -67,17 +66,11 @@ public class WishListView extends VerticalLayout {
         ZoneId zone = ZoneId.systemDefault();
         grid.addColumn(w -> DATE.format(w.getCreatedAt().atZone(zone))).setHeader("Datum")
                 .setAutoWidth(true).setFlexGrow(0);
-        grid.addColumn(Wish::getTitle).setHeader("Wunsch").setFlexGrow(1);
+        grid.addComponentColumn(this::text).setHeader("Wunsch").setFlexGrow(1);
         fromColumn = grid.addColumn(w -> w.getUserName() == null ? "" : w.getUserName()).setHeader("Von")
                 .setAutoWidth(true).setFlexGrow(0);
         // feste Breite: der Stand kommt erst nach dem Aufbau der Tabelle
         grid.addComponentColumn(this::state).setHeader("Stand").setWidth("140px").setFlexGrow(0);
-        grid.addComponentColumn(w -> {
-            Anchor a = new Anchor(w.getUrl(), w.getIdentifier() == null ? "öffnen" : w.getIdentifier());
-            a.setTarget("_blank");
-            a.getElement().setAttribute("title", "In Vikunja öffnen");
-            return a;
-        }).setHeader("Vikunja").setAutoWidth(true).setFlexGrow(0);
 
         all.setVisible(admin);
         all.setValue(admin);
@@ -130,6 +123,13 @@ public class WishListView extends VerticalLayout {
             note.setVisible(true);
         }
         grid.getDataProvider().refreshAll();
+    }
+
+    /** Der ganze Text, mit Zeilenumbrüchen. */
+    private Span text(Wish w) {
+        Span span = new Span(w.getText());
+        span.getStyle().set("white-space", "pre-wrap");
+        return span;
     }
 
     private Span state(Wish w) {
