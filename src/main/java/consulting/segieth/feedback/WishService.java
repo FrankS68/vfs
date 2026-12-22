@@ -95,7 +95,7 @@ public class WishService {
         }
         String title = title(text);
         Task task = client.createTask(s.target(), title, description(text, context));
-        wishes.save(new Wish(context.userId(), context.user(), title, task, clock.instant()));
+        wishes.save(new Wish(context.userId(), context.user(), title, text.strip(), task, clock.instant()));
         return task;
     }
 

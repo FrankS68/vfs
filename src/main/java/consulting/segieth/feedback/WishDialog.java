@@ -4,7 +4,6 @@ import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
@@ -13,7 +12,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.data.value.ValueChangeMode;
 
-import consulting.segieth.feedback.VikunjaClient.Task;
 import consulting.segieth.feedback.VikunjaClient.VikunjaException;
 
 /** „👎 Das ist doof“: kurz aufschreiben, was stört; landet als Aufgabe in Vikunja. */
@@ -54,9 +52,9 @@ public class WishDialog extends Dialog {
         send.addClickListener(e -> {
             send.setEnabled(false);
             try {
-                Task task = wishes.submit(text.getValue(), context);
+                wishes.submit(text.getValue(), context);
                 close();
-                thanks(task);
+                thanks();
             } catch (VikunjaException ex) {
                 send.setEnabled(true);
                 Notification.show(ex.getMessage(), 8000, Notification.Position.MIDDLE)
@@ -68,19 +66,16 @@ public class WishDialog extends Dialog {
         getFooter().add(cancel, send);
     }
 
-    private static void thanks(Task task) {
+    static String thanksText() {
+        return "Danke! Deinen Wunsch und wie weit er ist findest du unter „Meine Wünsche“ im Menü.";
+    }
+
+    private static void thanks() {
         Notification n = new Notification();
         n.addThemeVariants(NotificationVariant.LUMO_SUCCESS);
         n.setDuration(8000);
         n.setPosition(Notification.Position.BOTTOM_START);
-        Anchor link = new Anchor(task.url(), task.identifier());
-        link.setTarget("_blank");
-        link.getStyle().set("color", "inherit").set("text-decoration", "underline");
-        // ein Absatz, damit der Text als Ganzes umbricht
-        com.vaadin.flow.component.html.Div row = new com.vaadin.flow.component.html.Div(
-                new Span("Danke! Dein Wunsch steht in Vikunja: "), link,
-                new Span(". Alle deine Wünsche: „Meine Wünsche“ im Menü."));
-        n.add(row);
+        n.add(new Span(thanksText()));
         n.open();
     }
 }

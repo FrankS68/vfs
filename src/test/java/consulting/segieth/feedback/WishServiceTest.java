@@ -136,7 +136,8 @@ class WishServiceTest {
                 .states(List.of()), "nur wenn eingerichtet");
         wishes.save("https://v.fritz.box", 15L, "tk_x");
 
-        wishes.submit("Sortieren nach Datum", new WishService.Context("/gallery", "u1", "Frank", "1"));
+        wishes.submit("Sortieren nach Datum\n\nAm liebsten neueste zuerst.  ",
+                new WishService.Context("/gallery", "u1", "Frank", "1"));
         wishes.submit("Dunkles Design", new WishService.Context("/", "u2", "Anna", "1"));
         wishes.submit("Ohne Login", new WishService.Context("/", null, "nicht angemeldet", "1"));
 
@@ -144,6 +145,7 @@ class WishServiceTest {
         assertEquals(1, mine.size());
         Wish w = mine.get(0);
         assertEquals("Sortieren nach Datum", w.getTitle());
+        assertEquals("Sortieren nach Datum\n\nAm liebsten neueste zuerst.", w.getText(), "ganzer Text gemerkt");
         assertEquals("Frank", w.getUserName());
         assertEquals(5, w.getTaskId());
         assertEquals("#5", w.getIdentifier());
@@ -154,6 +156,19 @@ class WishServiceTest {
         client.states.put(5L, VikunjaClient.TaskState.DONE);
         assertEquals(java.util.Map.of(5L, VikunjaClient.TaskState.DONE), wishes.states(mine));
         assertEquals(1, client.tokenChecks, "Token einmal prüfen, dann je Aufgabe");
+    }
+
+    @Test
+    void alterWunschOhneTextZeigtDenTitel() {
+        Wish alt = new Wish("u1", "Frank", "Kurz", null, new VikunjaClient.Task(3, "#3", "https://v/tasks/3"),
+                java.time.Instant.EPOCH);
+        assertEquals("Kurz", alt.getText());
+    }
+
+    @Test
+    void dankOhneLinkNachVikunja() {
+        assertFalse(WishDialog.thanksText().contains("Vikunja"));
+        assertTrue(WishDialog.thanksText().contains("Meine Wünsche"));
     }
 
     @Test
